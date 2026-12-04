@@ -33,8 +33,10 @@ This file records every piece of the project that was made or changed with help 
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `data_prep.R` | `y_cirr` | Q2 binary label: Stage 4 vs. 1–3 (neural network) | Wrote the line (new for Project 2) | draft |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `data_prep.R` | `X` | Model matrix of all 13 predictors | Copied Project 1's `XSet3` formula | draft |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `data_prep.R` | `X_num` | The 9 numerical predictors (clustering / visualization option) | Wrote the column list and the line (new for Project 2) | draft |
-| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `hyper_param.R` | `mytune_seeds`, `myeval_seeds`, `mytuneplot` (planned) | Seed-aggregated tuning (§4.1, requirement 3a). HANDOFF M5 | Created the file with a header and TODO comments describing the planned functions. **No code written; functions do not exist yet** | stub |
-| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `util_metrics.R` | `myconfusion`, `myclassweights`, `mypurity`, `myrand` (planned) | Confusion metrics and balanced accuracy (§4.5, §5.2), class weights (§3), cluster-vs-stage agreement (§6.3). HANDOFF M6, M7, M3 | Created the file with a header and TODO comments describing the planned functions. **No code written; functions do not exist yet** | stub |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `hyper_param.R` | `mystd_split`, `mygridlabels` | Train-statistics standardization with a zero-sd guard; readable grid labels | 2026-12-04: created stub file. Later the same day: wrote both functions (`mystd_split` generalizes Project 1's `std_split`) | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `hyper_param.R` | `mytune_seeds`, `mychoose`, `myeval_seeds`, `mytuneplot` | Seed-aggregated tuning and evaluation for every classifier (§4.1–4.5, §5.1–5.2, requirements 3a/3b). HANDOFF M5 | 2026-12-04: created stub file. Later the same day: wrote all four as generalizations of Project 1's `tune_decay`, `eval_multi` and `tau_spread` (any model through a `fitpred` wrapper, 1- or 2-parameter grids, any metric as the target) | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `util_metrics.R` | `myconfusion`, `myscores` | Confusion table, accuracy, per-class sensitivity, balanced accuracy for every classifier (§4.5, §5.2, requirement 3b). HANDOFF M6 | 2026-12-04: created stub file. Later the same day: wrote both. `myconfusion` extends Project 1's (which only returned the table) | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `util_metrics.R` | `myclassweights`, `mypurity`, `myrand` (planned) | Class weights (§3), cluster-vs-stage agreement (§6.3). HANDOFF M7, M3 | Created TODO comments describing the planned functions. **No code written; functions do not exist yet** | stub |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `nn_backprop.R` | `mynn_init`, `mynn_forward`, `mynn_train`, `mynn_predict` (planned) | One-hidden-layer NN with own backprop (§5.1, requirement 2d). HANDOFF M1 | Created the file with a header, the planned model and loss in comments, and TODO comments. **No code written; functions do not exist yet** | stub |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `clustering.R` | k-means++ init, `myelbow` (planned) | k-means Phase 1 and elbow plot (§6.1), hierarchical notes (§6.2). HANDOFF M2/C5, M8, C1 | Created the file with a header and TODO comments describing the planned functions. **No code written; functions do not exist yet** | stub |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `mc_bs.R` | `myindex_mc`, bootstrap gap `statfun` (planned) | Monte Carlo label shuffle (§6.3) and bootstrap CI for the accuracy gap (§4.5). HANDOFF M4, M9 | Created the file with a header and TODO comments describing the planned functions. **No code written; functions do not exist yet** | stub |
@@ -54,6 +56,20 @@ This file records every piece of the project that was made or changed with help 
 ---
 
 ## Changelog
+
+### 2026-12-04, later session (Rob, Claude Code, Claude Opus 5.5)
+
+- **Built M5 and M6** as generalizations of the Project 1 code in `p1_baseline.R`:
+  - `util_metrics.R`: `myconfusion`, `myscores`
+  - `hyper_param.R`: `mystd_split`, `mygridlabels`, `mytune_seeds`, `mychoose`, `myeval_seeds`, `mytuneplot`
+  - Any model plugs in through a `fitpred(Xtr, ytr, Xte, p)` wrapper.
+- **Verified:**
+  - **Against Project 1:** with a ridge-multinomial `fitpred`, `mytune_seeds` gives mean accuracy and balanced-accuracy curves identical to Project 1's `tune_decay` (500 seeds, 12 lambdas). It picks the same lambdas (31.62 by accuracy, 0.001 by balanced accuracy). `myeval_seeds` reproduces `eval_multi` exactly: acc 0.505, bacc 0.372, Stage 1 sensitivity 0.
+  - **`myconfusion`:** checked on a hand-worked example, and confirmed it stops on a label outside the class levels.
+  - **Smoke tests:** kNN over 50 seeds took 6 s. A two-parameter grid also ran. Plots were checked visually.
+- **Fixed:** the `mytuneplot` legend overlapped the ±SD line. Added a `legend_pos` argument and a white legend background.
+- **Decision (Rob's, not the AI's):** every model is reported twice, once tuned on accuracy and once on balanced accuracy, for different purposes. The AI recorded it in `HANDOFF.md` §6 (new "Team decisions" section) and in the `hyper_param.R` header example. No function code changed.
+- **Environment note:** randomForest is installed under R 4.6.2 only. Tests from now on use 4.6.2. Earlier tests used 4.5.2.
 
 ### 2026-12-04 (Rob, Claude Code, Claude Opus 5.5)
 

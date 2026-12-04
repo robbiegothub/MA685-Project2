@@ -11,12 +11,35 @@
 
 
 # HANDOFF M6: myconfusion
-# What:    confusion table table(pred, truth) with fixed levels, accuracy,
-#          per-class sensitivity, balanced accuracy (mean of the sensitivities)
+# What:    confusion table (rows = Predicted, columns = Actual, as in Project 1) with
+#          every class level present, accuracy, per-class sensitivity (recall),
+#          and balanced accuracy = mean of the sensitivities.
+#          A class with no test patients gets sensitivity NA and is left out of the
+#          balanced accuracy (same as Project 1's eval_multi / tune_decay)
 # When:    every classifier on held-out data. Balanced accuracy matters because
 #          only 12 patients are Stage 1 and Project 1 never predicted it
-# Returns: list(table, acc, sens, bacc)
-# TODO
+# Returns: list(table, acc, sens (named by class), bacc)
+myconfusion = function(pred, truth, lv = NULL){
+  pred = as.character(pred); truth = as.character(truth)
+  if (is.null(lv)) lv = levels(factor(truth))
+  if (!all(pred %in% lv)) stop('predictions contain labels not in lv: ',
+                               paste(setdiff(unique(pred), lv), collapse = ', '))
+  tab = table(Predicted = factor(pred, levels = lv), Actual = factor(truth, levels = lv))
+  nk = colSums(tab)
+  sens = ifelse(nk > 0, diag(tab)/nk, NA)
+  names(sens) = lv
+  return(list(table = tab, acc = mean(pred == truth), sens = sens,
+              bacc = mean(sens, na.rm = TRUE)))
+}
+
+# Function: myscores
+# What:    one-row summary of myconfusion: c(acc, bacc, sens_<class>, ...)
+# When:    inside the seed loops (mytune_seeds, myeval_seeds)
+# Returns: named vector
+myscores = function(pred, truth, lv){
+  cm = myconfusion(pred, truth, lv)
+  return(c(acc = cm$acc, bacc = cm$bacc, setNames(cm$sens, paste0('sens_', lv))))
+}
 
 
 # HANDOFF M7: myclassweights

@@ -137,13 +137,13 @@ Ordered by size and priority.
 - **Why:** a purity or Rand value means nothing without a baseline. Shuffling Stage gives what the index looks like when clusters and stage are unrelated.
 - **What to write:** `myindex_mc(cl, y, indexfun, nmc = 5000, seed)` repeatedly computes `indexfun(cl, sample(y))`. It returns the null distribution, the 95th percentile and a p-value, in the same style as `mygini_mc`. Plot it with `hist()` and mark the observed value with `abline(v=)` (this also counts as a base-R graphic).
 
-### M5. Tuning over many seeds
+### M5. Tuning over many seeds ✅ built 2026-12-04 (`hyper_param.R`: `mytune_seeds`, `mychoose`, `myeval_seeds`, `mytuneplot`; reproduces Project 1's ridge results exactly)
 - **Where:** §4.1 and every classifier in §4.2–4.4 and §5.1. Required by item 3a ("justified over more than one random testing/training partition … discussion of how much the partition affects the result").
 - **Why:** `mypartition` makes one split. We need a loop that tunes on seeds 1–500, picks the value, then evaluates on seeds 1001–1500, as in Project 1.
 - **What to write:** `mytune_seeds(X, y, grid, fitpred, seeds, metric)`. `fitpred(Xtr, ytr, Xte, param)` returns predictions for the test rows. The function returns a seeds × grid matrix of scores, the mean and SD per grid value, the best value per seed, and the SD of the chosen value. Write it once and pass each model in as a small `fitpred` wrapper.
 - **Report:** show the mean ± SD curve over the grid, which counts as a base-R graphic. Also report how often each value was chosen across seeds.
 
-### M6. Confusion-matrix metrics
+### M6. Confusion-matrix metrics ✅ built 2026-12-04 (`util_metrics.R`: `myconfusion`, `myscores`)
 - **Where:** §4.5 comparison table and §5.2. Required by item 3b ("accuracy and a confusion matrix … for every classifier").
 - **What to write:** `myconfusion(pred, truth, levels)` returns:
   - the confusion table (`table(factor(pred, levels), factor(truth, levels))`)
@@ -234,3 +234,11 @@ Ordered by size and priority.
 5. **M3 + M4** (purity/Rand + Monte Carlo).
 6. **C3 + M10** (Isomap visualization).
 7. **M9** (bootstrap gap). This needs the final best model, so do it last.
+
+---
+
+## 6. Team decisions
+
+| Date | Decision | What it means for the code and report |
+|---|---|---|
+| 2026-12-04 | **Model selection: report both accuracy and balanced accuracy, separately.** Each answers a different question: accuracy is overall staging correctness (Project 1's headline metric), while balanced accuracy weights every stage equally, so it rewards detecting the rare Stage 1. | Each tuned model gets **two** chosen settings, `tu$best$acc` and `tu$best$bacc`. Each setting is evaluated separately with `myeval_seeds` on seeds 1001–1500. The §4.5 comparison table has an accuracy-tuned row and a balanced-accuracy-tuned row per model, with their own confusion matrices. Baselines match by metric: the accuracy-tuned rows compare with Project 1's ridge at λ = 31.6 (acc 0.505); the balanced-accuracy-tuned rows compare with ridge at λ = 0.001 (bacc 0.388). M9 bootstraps the gap for each metric against its matching baseline. |
