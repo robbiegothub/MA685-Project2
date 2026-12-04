@@ -53,9 +53,19 @@ mycache = function(name, expr){
 }
 
 # Function: mysettinglabel
-# What:    a grid label for LaTeX, e.g. 'k=7, alpha=0.5' -> '$k = 7$, $\alpha = 0.5$'
+# What:    a grid label for LaTeX, e.g. 'k=7, alpha=0.5' -> '$k = 7$, $\alpha = 0.5$'.
+#          Short forms for the narrow comparison table: costs on the 10^(x/2) grid are
+#          written as powers of 10 ('cost=0.03162' -> '$C = 10^{-1.5}$'), and alpha is
+#          left out of random-forest settings that do not use class weights (it is 0)
 mysettinglabel = function(lab){
   parts = strsplit(lab, ', ')[[1]]
+  if (any(grepl('^balance=(none|sampsize)$', parts))) parts = parts[!grepl('^alpha=', parts)]
+  i = grep('^cost=', parts)
+  if (length(i)){
+    e = log10(as.numeric(sub('^cost=', '', parts[i])))
+    if (abs(2*e - round(2*e)) < 1e-3 && round(e, 1) != 0)
+      parts[i] = paste0('cost=10^{', format(round(e, 1)), '}')
+  }
   parts = sub('^alpha=', '\\\\alpha=', sub('^gamma=', '\\\\gamma=', parts))
   parts = sub('^(balance)=(.*)$', '\\2', parts)              # balance is a word, not math
   parts = ifelse(grepl('=', parts), paste0('$', sub('=', ' = ', parts), '$'), parts)
@@ -133,9 +143,10 @@ base = list(
                        myeval_seeds(X, y_stage, fp_ridge, list(decay = 0.001), seeds = eval_seeds)),
   lda        = mycache(sprintf('q1_eval_p1_lda_2_%d', length(eval_seeds)),
                        myeval_seeds(X, y_stage, fp_lda, list(dr = 2), seeds = eval_seeds)))
-base_info = list(ridge_acc  = c('Ridge multinom (P1)', 'Accuracy', '$\\lambda = 10$'),
-                 ridge_bacc = c('Ridge multinom (P1)', 'Bal. accuracy', '$\\lambda = 0.001$'),
-                 lda        = c('LDA (P1)', '---', '2 discriminants'))
+# name, tuned on, setting, short name for the comparison table
+base_info = list(ridge_acc  = c('Ridge multinom (P1)', 'Accuracy', '$\\lambda = 10$', 'Ridge (P1)'),
+                 ridge_bacc = c('Ridge multinom (P1)', 'Bal. accuracy', '$\\lambda = 0.001$', 'Ridge (P1)'),
+                 lda        = c('LDA (P1)', '---', '2 discriminants', 'LDA (P1)'))
 
 # Summary of every pick: the tuning mean, the honest evaluation score, and how much the
 # partition moves the choice (share of tuning splits on which the chosen setting was
@@ -333,20 +344,28 @@ tex_bal = c(
   paste('$w_k$, $\\alpha = 1$ &', paste(f_num(myclassweights(y_stage, 1)), collapse = ' & '), '\\\\'),
   '\\bottomrule', '\\end{tabular}', '')
 
-rows = unlist(lapply(names(q1_models), function(m) c(
-  sapply(names(targets), function(target)
-    mytexrow(ev[[m]][[target]], if (target == 'acc') q1_models[[m]]$name else '',
-             targets[target], mysettinglabel(tu[[m]]$best[[target]]$label))),
-  '\\addlinespace')))
-rows_base = sapply(names(base), function(b)
-  mytexrow(base[[b]], if (b == 'ridge_bacc') '' else base_info[[b]][1],
-           base_info[[b]][2], base_info[[b]][3]))
+# Two panels, (a) tuned on accuracy and (b) tuned on balanced accuracy, instead of a
+# "Tuned on" column; SDs only for accuracy and balanced accuracy (the sensitivities are
+# means), so the table fits the page width. Project 1 rows close each panel
+tex_panel = function(target, title, base_keys){
+  c(sprintf('\\multicolumn{8}{l}{\\textit{%s}} \\\\', title),
+    sapply(names(q1_models), function(m)
+      mytexrow(ev[[m]][[target]], q1_models[[m]]$name, NULL,
+               mysettinglabel(tu[[m]]$best[[target]]$label), n_sd = 2)),
+    '\\addlinespace[2pt]',
+    sapply(base_keys, function(b)
+      mytexrow(base[[b]], base_info[[b]][4], NULL, base_info[[b]][3], n_sd = 2)))
+}
 tex_cmp = c(
-  '% Section 4.6: comparison on the evaluation splits, mean (SD)',
-  '\\begin{tabular}{lllcccccc}', '\\toprule',
-  ' & & & & & \\multicolumn{4}{c}{Sensitivity} \\\\', '\\cmidrule(lr){6-9}',
-  'Model & Tuned on & Setting & Accuracy & Bal.\\ accuracy & Stage 1 & Stage 2 & Stage 3 & Stage 4 \\\\',
-  '\\midrule', head(rows, -1), '\\midrule', rows_base, '\\bottomrule', '\\end{tabular}', '')
+  '% Section 4.6: comparison on the evaluation splits. Accuracy and balanced accuracy as',
+  '% mean (SD) over the evaluation splits; sensitivities as means',
+  '{\\small\\setlength{\\tabcolsep}{4pt}',
+  '\\begin{tabular}{llcccccc}', '\\toprule',
+  ' & & & & \\multicolumn{4}{c}{Sensitivity by stage} \\\\', '\\cmidrule(lr){5-8}',
+  'Model & Setting & Accuracy & Bal.\\ accuracy & 1 & 2 & 3 & 4 \\\\', '\\midrule',
+  tex_panel('acc', '(a) Tuned on accuracy', c('ridge_acc', 'lda')), '\\midrule',
+  tex_panel('bacc', '(b) Tuned on balanced accuracy', 'ridge_bacc'),
+  '\\bottomrule', '\\end{tabular}}', '')
 
 tex_imp = c(
   '% Section 4.4: random forest permutation importance (drop in the out-of-bag score, in percentage points, when a predictor is shuffled) vs. Project 1 LDA importance',

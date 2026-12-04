@@ -219,12 +219,18 @@ mypicklabel = function(x, y, lab, cex = 0.8){
 # Function: mytexrow
 # What:    one LaTeX table row from a myeval_seeds result, in Project 1's Table 23 style:
 #          label & tuned on & setting & accuracy & bal. accuracy & sensitivity per class,
-#          every score printed as mean (sd) over the evaluation seeds
+#          scores printed as mean (sd) over the evaluation seeds. n_sd = how many of the
+#          leading scores get their sd (e.g. 2: accuracy and bal. accuracy only, the
+#          sensitivities as means, to keep a wide table inside the page).
+#          tuned_on = NULL leaves that column out
 # When:    building the Section 4.6 comparison table, e.g.
 #          writeLines(c(mytexrow(ev, 'kNN', 'Accuracy', 'k = 7'), ...), 'q1_tables.tex')
 # Returns: character string ending in ' \\'
-mytexrow = function(ev, label, tuned_on, setting, digits = 3){
+mytexrow = function(ev, label, tuned_on, setting, digits = 3, n_sd = Inf){
   s = ev$summary
-  cells = sprintf(paste0('%.', digits, 'f (%.', digits, 'f)'), s['mean', ], s['sd', ])
+  f = paste0('%.', digits, 'f')
+  cells = ifelse(seq_len(ncol(s)) <= n_sd,
+                 sprintf(paste0(f, ' (', f, ')'), s['mean', ], s['sd', ]),
+                 sprintf(f, s['mean', ]))
   paste0(paste(c(label, tuned_on, setting, cells), collapse = ' & '), ' \\\\')
 }
