@@ -16,6 +16,32 @@
 
 ---
 
+## 0. Repo layout (mirrors Project 1)
+
+Every file sits in the repo root, as in `MA685-Project1`. Main scripts start with an `#IMPORTS` block that sources the helper files, then work through the report sections in order.
+
+| File | Role | Holds (HANDOFF items) | Report section |
+|---|---|---|---|
+| `685_MASTER_Doc.R` | Course function library (Project 1's `ma685_functions.R`) | Existing functions (Section 1 below) | Appendix §8.4 (only the functions we use) |
+| `data_prep.R` | **Only** file that reads `cirrhosis.csv`. Builds `clean`, `y_stage`, `y_cirr`, `X`, `X_num` | – | §3 Data |
+| `hyper_param.R` | Seed-aggregated tuning | M5 | §4.1 |
+| `util_metrics.R` | Confusion metrics, class weights, purity/Rand | M6, M7, M3 | §3, §4.5, §5.2, §6.3 |
+| `nn_backprop.R` | Neural network with own backprop | M1 | §5.1 |
+| `clustering.R` | k-means++, elbow, hierarchical notes | M2/C5, M8, C1 | §6.1–6.2 |
+| `mc_bs.R` | Monte Carlo label shuffle, bootstrap gap | M4, M9 | §6.3, §4.5 |
+| `dim_red.R` | 2-D embedding plots | M10, C3 | §6.4 |
+| `q1_stage_main.R` | Q1 analysis | uses all of the above | §4 |
+| `q2_cirrhosis_main.R` | Q2 analysis | | §5 |
+| `q3_cluster_main.R` | Q3 analysis | | §6 |
+
+Figures are saved to the root with `pdf('name.pdf'); …; dev.off()`, as in Project 1. `Rplots.pdf` is git-ignored.
+
+Departures from Project 1:
+- Cleaning lives in one file (`data_prep.R`) instead of being pasted into each main script.
+- Helper files do not call `read.csv` (Project 1's `log_reg.R` did), so sourcing them has no side effects.
+
+---
+
 ## 1. What we already have (keep and use)
 
 Line numbers refer to `685_MASTER_Doc.R`.

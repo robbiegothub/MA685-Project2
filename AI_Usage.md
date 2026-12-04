@@ -1,0 +1,72 @@
+# AI Usage Log: MA685 Project 2
+
+This file records every piece of the project that was made or changed with help from an AI tool. Anyone reading it, including the grader, should be able to see what came from AI, what it is for, and when it changed.
+
+---
+
+## How to add to this log
+
+1. **One row per thing created.** Add a row to the *Created Items* table for each new file, and for each function inside a file. If a file holds several functions, give the file one row and each function its own row.
+2. **User** is the team member who ran the AI session. All sessions with Robert Tedesco are logged as **Rob**. Use first names only for other members (e.g. **Raul**).
+3. **Status** tracks the item over time:
+   - `stub`: a placeholder or TODO only, no working code
+   - `draft`: code written but not yet checked against the report
+   - `verified`: run and checked by a team member
+   - `modified`: AI output edited by hand
+   - `removed`: no longer used
+   Update the status in place. Don't add a second row for the same item.
+4. **Changelog:** add a dated entry (`YYYY-MM-DD`, newest at the top) for every session. Say what was asked, what the AI produced or changed, and anything it got wrong that was corrected. Every *Created Items* row should trace back to a changelog entry.
+5. **Tool:** name the AI tool and model (e.g. *Claude Code, Claude Opus 5.5*).
+   - **What the AI did:** say exactly what the AI contributed, as opposed to what the item is for. Examples: "Created empty file with header and TODO comments; no code", "Wrote the function", "Copied Project 1 cleaning code into a shared file". Update this cell, with a date, if a later session adds more.
+6. **Hand edits:** if you change AI-written code by hand, set its status to `modified` and add a changelog line saying what you changed.
+7. **Don't log** pure questions that produced no files or code (e.g. "what does this error mean?"), unless the answer changed the project. In that case, log the change.
+
+---
+
+## Created items
+
+| Date | User | Tool | File | Function / object | What it is (or will be) used for | What the AI did | Status |
+|---|---|---|---|---|---|---|---|
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `HANDOFF.md` | — | Team handoff. Maps the requirements to existing functions, missing functions (M1–M10) and needed changes (C1–C6), plus the repo layout and build order | Wrote the whole document from the requirements PDF, the report outline and `685_MASTER_Doc.R` | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `data_prep.R` | `clean` | The 276 complete-case trial patients (rows 1–312). Shared by all main scripts | Copied Rob's Project 1 cleaning code (`multi_nom_main.R`) into a shared file. Added `rownames(clean) = NULL`. Checked that it gives 276 rows | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `data_prep.R` | `y_stage` | Q1 class label: Stage 1–4 as a factor | Wrote the line (same as Project 1's `y1`) | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `data_prep.R` | `y_cirr` | Q2 binary label: Stage 4 vs. 1–3 (neural network) | Wrote the line (new for Project 2) | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `data_prep.R` | `X` | Model matrix of all 13 predictors | Copied Project 1's `XSet3` formula | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `data_prep.R` | `X_num` | The 9 numerical predictors (clustering / visualization option) | Wrote the column list and the line (new for Project 2) | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `hyper_param.R` | `mytune_seeds`, `myeval_seeds`, `mytuneplot` (planned) | Seed-aggregated tuning (§4.1, requirement 3a). HANDOFF M5 | Created the file with a header and TODO comments describing the planned functions. **No code written; functions do not exist yet** | stub |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `util_metrics.R` | `myconfusion`, `myclassweights`, `mypurity`, `myrand` (planned) | Confusion metrics and balanced accuracy (§4.5, §5.2), class weights (§3), cluster-vs-stage agreement (§6.3). HANDOFF M6, M7, M3 | Created the file with a header and TODO comments describing the planned functions. **No code written; functions do not exist yet** | stub |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `nn_backprop.R` | `mynn_init`, `mynn_forward`, `mynn_train`, `mynn_predict` (planned) | One-hidden-layer NN with own backprop (§5.1, requirement 2d). HANDOFF M1 | Created the file with a header, the planned model and loss in comments, and TODO comments. **No code written; functions do not exist yet** | stub |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `clustering.R` | k-means++ init, `myelbow` (planned) | k-means Phase 1 and elbow plot (§6.1), hierarchical notes (§6.2). HANDOFF M2/C5, M8, C1 | Created the file with a header and TODO comments describing the planned functions. **No code written; functions do not exist yet** | stub |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `mc_bs.R` | `myindex_mc`, bootstrap gap `statfun` (planned) | Monte Carlo label shuffle (§6.3) and bootstrap CI for the accuracy gap (§4.5). HANDOFF M4, M9 | Created the file with a header and TODO comments describing the planned functions. **No code written; functions do not exist yet** | stub |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `dim_red.R` | `myembedplot` (planned) | 2-D PCA/Isomap plots colored by stage and by cluster (§6.4). HANDOFF M10, C3 | Created the file with a header and a TODO comment describing the planned function. **No code written; function does not exist yet** | stub |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `q1_stage_main.R` | — | Q1 main script for §4 (kNN, tree/RF, SVM, comparison) | Wrote the `#IMPORTS` block (`source()` + `library()` calls) and one comment block per report subsection. **No analysis code yet** | stub |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `q2_cirrhosis_main.R` | — | Q2 main script for §5 (NN, comparison) | Wrote the `#IMPORTS` block and one comment block per report subsection. **No analysis code yet** | stub |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `q3_cluster_main.R` | — | Q3 main script for §6 (k-means, hierarchical, agreement, visualization) | Wrote the `#IMPORTS` block and one comment block per report subsection. **No analysis code yet** | stub |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `.gitignore` | `Rplots.pdf` entry | Keeps R's automatic plot file out of the repo (it was committed by accident in Project 1) | Added one line | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `AI_Usage.md` | — | This log | Wrote the guide, table and changelog. Added the "What the AI did" column on Rob's request | draft |
+
+---
+
+## Changelog
+
+### 2026-12-04 (Rob, Claude Code, Claude Opus 5.5)
+
+- **Requirement gap analysis.** Compared `ProjectOutine.pdf` and the draft report outline (`MA685_Project_2.pdf`) against `685_MASTER_Doc.R`. Found:
+  - **Missing:** neural network with own backprop, k-means++, purity/Rand index, Monte Carlo label shuffle, seed-aggregated tuning, confusion metrics and balanced accuracy, class weights, elbow curve, bootstrap accuracy-gap statistic, embedding plot helper.
+  - **Needs changes:** `myagglom` (no Ward linkage, no dendrogram), `mysvm_ovr` (linear kernel only), and t-SNE must be swapped for Isomap.
+  - No code was changed in `685_MASTER_Doc.R`.
+- **Correction.** The AI first claimed `mysvm_ovr` leaks the Stage label through `update(form, Y2 ~ .)`. It then tested this in R 4.5.2 and found the claim was wrong:
+  - With `form = Stage ~ .` the function stops with an error.
+  - With an explicit predictor formula it works correctly.
+  - `HANDOFF.md` (item C2) gives the corrected version.
+- **Created `HANDOFF.md`.** It lists what we have, what's missing, the changes needed and why, a requirement checklist, and a build order.
+- **Repo structure.** Reviewed the `robbiegothub/MA685-Project1` layout (flat root: a function library, topic helper modules, one main script per question, figure PDFs). Proposed the same pattern for Project 2, with one shared `data_prep.R`.
+- **Created the skeleton:**
+  - `data_prep.R`: working. Checked that it gives 276 rows with Stage counts 12/59/111/94.
+  - Six helper files, stubs only: `hyper_param.R`, `util_metrics.R`, `nn_backprop.R`, `clustering.R`, `mc_bs.R`, `dim_red.R`.
+  - Three main scripts, stubs only: `q1_stage_main.R`, `q2_cirrhosis_main.R`, `q3_cluster_main.R`.
+- **Edited files:** added `Rplots.pdf` to `.gitignore`, and added a "Repo layout" section to `HANDOFF.md`.
+- **Checked:**
+  - `q3_cluster_main.R` sources cleanly.
+  - `q1_stage_main.R` and `q2_cirrhosis_main.R` stop at `library(randomForest)` because the package isn't installed on Rob's machine. With that line removed, both scripts run.
+- **Created `AI_Usage.md`** (this file). At Rob's request, added a "What the AI did" column so stub files aren't read as finished AI-written work.
