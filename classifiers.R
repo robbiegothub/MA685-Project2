@@ -72,18 +72,26 @@ fp_tree = function(Xtr, ytr, Xte, p){
 #                               balanced sample
 # Grid:    mtry, balance (default 'none'), alpha (only used by 'classwt'), ntree (default 500)
 fp_rf = function(Xtr, ytr, Xte, p){
+  as.character(predict(myrf_fit(Xtr, ytr, p), Xte))
+}
+
+# myrf_fit
+# What:    the randomForest fit behind fp_rf, kept separate so the main script can refit
+#          the chosen setting on all patients for the out-of-bag error plot and the
+#          variable importance table (importance = TRUE adds the permutation measure)
+# Returns: randomForest object
+myrf_fit = function(Xtr, ytr, p, importance = FALSE){
   bal = mypget(p, 'balance', 'none'); ntree = mypget(p, 'ntree', 500)
   if (bal == 'classwt'){
-    fit = randomForest(Xtr, ytr, ntree = ntree, mtry = p$mtry,
-                       classwt = myclassweights(ytr, mypget(p, 'alpha', 1)))
+    randomForest(Xtr, ytr, ntree = ntree, mtry = p$mtry, importance = importance,
+                 classwt = myclassweights(ytr, mypget(p, 'alpha', 1)))
   } else if (bal == 'sampsize'){
     m = min(table(ytr)[table(ytr) > 0])
-    fit = randomForest(Xtr, ytr, ntree = ntree, mtry = p$mtry, strata = ytr,
-                       sampsize = rep(m, nlevels(ytr)))
+    randomForest(Xtr, ytr, ntree = ntree, mtry = p$mtry, importance = importance,
+                 strata = ytr, sampsize = rep(m, nlevels(ytr)))
   } else {
-    fit = randomForest(Xtr, ytr, ntree = ntree, mtry = p$mtry)
+    randomForest(Xtr, ytr, ntree = ntree, mtry = p$mtry, importance = importance)
   }
-  as.character(predict(fit, Xte))
 }
 
 

@@ -150,9 +150,11 @@ myeval_seeds = function(X, y, fitpred, param, seeds = 1001:1500, ptrain = 0.65, 
 # HANDOFF M5: mytuneplot
 # What:    base-R plot of the mean score over the tuning seeds +/- one sd across seeds
 #          (the sd shows how much the partition moves the score), with the chosen
-#          value marked. One parameter: x = that parameter. Two parameters: x = the
-#          first, one line per value of the second. xfun transforms x (e.g. log10);
-#          legend_pos moves the legend ('topright', 'bottomleft', ...) if it covers lines
+#          value marked. One parameter: x = that parameter. Two or more parameters:
+#          x = the first, one line per combination of the others. xfun transforms x
+#          (e.g. log10); legend_pos moves the legend ('topright', 'bottomleft', ...) if
+#          it covers lines, or 'none' leaves it off (two or more parameters only; for a
+#          legend shared by several panels, see myfig_tune in q1_stage_main.R)
 #          Styling (wesanderson colors, serif font, guide lines, shaded sd band)
 #          comes from plot_style.R, which must be sourced first
 # When:    one figure per tuned model (counts toward the 4 base-R graphics)
@@ -176,13 +178,14 @@ mytuneplot = function(tu, metric = 'acc', xfun = identity, xlab = names(tu$grid)
     # this will highlight and label the chosen setting
     segments(x[ib], par('usr')[3], x[ib], m[ib], lty = 3, col = col_pick)
     points(x[ib], m[ib], pch = 21, bg = col_pick, col = 'white', cex = 1.6, lwd = 1.5)
-    text(x[ib], m[ib], tu$labels[ib], pos = 3, offset = 0.7, cex = 0.8, col = col_pick)
+    mypicklabel(x[ib], m[ib], myshortlabel(tu$labels[ib]))
     legend(legend_pos, c('mean', '± 1 sd across splits', 'chosen'),
            lwd = c(2, 10, NA), pch = c(21, NA, 21), pt.bg = c('white', NA, col_pick),
            col = c(col_ink, myalpha(col_band, 0.30), col_pick), pt.cex = c(0.9, NA, 1.4),
            bty = 'n', cex = 0.8, text.col = col_ink)
   } else {
-    g2 = tu$grid[[2]]; u2 = unique(g2); cols = pal_ramp(length(u2))
+    # one line per combination of the other grid columns (e.g. balance and alpha for RF)
+    g2 = mygridlabels(tu$grid[, -1, drop = FALSE]); u2 = unique(g2); cols = pal_ramp(length(u2))
     yr = range(m, na.rm = TRUE)
     plot(range(x), yr + c(0, 0.10)*diff(yr), type = 'n', xlab = xlab, ylab = ylab)
     mygrid()
@@ -192,10 +195,36 @@ mytuneplot = function(tu, metric = 'acc', xfun = identity, xlab = names(tu$grid)
       points(x[w], m[w], pch = 21, bg = 'white', col = cols[j], cex = 0.9)
     }
     points(x[ib], m[ib], pch = 21, bg = col_pick, col = 'white', cex = 1.6, lwd = 1.5)
-    text(x[ib], m[ib], tu$labels[ib], pos = 3, offset = 0.7, cex = 0.8, col = col_pick)
-    legend(legend_pos, paste(names(tu$grid)[2], '=', signif(u2, 3)),
-           col = cols, lwd = 2, pch = 21, pt.bg = 'white', bty = 'n', cex = 0.8,
-           text.col = col_ink)
+    mypicklabel(x[ib], m[ib], myshortlabel(tu$labels[ib]))
+    if (legend_pos != 'none')
+      legend(legend_pos, gsub('=', ' = ', u2),
+             col = cols, lwd = 2, pch = 21, pt.bg = 'white', bty = 'n', cex = 0.8,
+             text.col = col_ink)
   }
   mytitle(main, sub)
+}
+
+
+# Function: mypicklabel
+# What:    writes the chosen setting just above its point, starting at the point when it
+#          fits to the right, ending at it when it fits to the left, centered otherwise,
+#          so the label stays inside the plot
+mypicklabel = function(x, y, lab, cex = 0.8){
+  u = par('usr'); w = strwidth(lab, cex = cex)
+  h = if (x + w <= u[2]) 0 else if (x - w >= u[1]) 1 else 0.5
+  text(x, y, lab, adj = c(h, -0.9), cex = cex, col = col_pick, xpd = NA)
+}
+
+
+# Function: mytexrow
+# What:    one LaTeX table row from a myeval_seeds result, in Project 1's Table 23 style:
+#          label & tuned on & setting & accuracy & bal. accuracy & sensitivity per class,
+#          every score printed as mean (sd) over the evaluation seeds
+# When:    building the Section 4.6 comparison table, e.g.
+#          writeLines(c(mytexrow(ev, 'kNN', 'Accuracy', 'k = 7'), ...), 'q1_tables.tex')
+# Returns: character string ending in ' \\'
+mytexrow = function(ev, label, tuned_on, setting, digits = 3){
+  s = ev$summary
+  cells = sprintf(paste0('%.', digits, 'f (%.', digits, 'f)'), s['mean', ], s['sd', ])
+  paste0(paste(c(label, tuned_on, setting, cells), collapse = ' & '), ' \\\\')
 }

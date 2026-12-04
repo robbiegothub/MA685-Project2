@@ -28,16 +28,34 @@ Every file sits in the repo root, as in `MA685-Project1`. Main scripts start wit
 | `util_metrics.R` | Confusion metrics, class weights, purity/Rand | M6, M7, M3 | §3, §4.5, §5.2, §6.3 |
 | `nn_backprop.R` | Neural network with own backprop | M1 | §5.1 |
 | `clustering.R` | k-means++, elbow, hierarchical notes | M2/C5, M8, C1 | §6.1–6.2 |
-| `mc_bs.R` | Monte Carlo label shuffle, bootstrap gap | M4, M9 | §6.3, §4.5 |
+| `mc_bs.R` | Monte Carlo label shuffle, bootstrap gap | M4, M9 (built) | §6.3, §4.6 |
 | `dim_red.R` | 2-D embedding plots | M10, C3 | §6.4 |
 | `plot_style.R` | Shared wesanderson colors (hex codes typed in, so the package isn't required to run) and base-R styling helpers | – | every figure; cite wesanderson in References |
 | `classifiers.R` | One `fitpred` wrapper per classifier (`fp_knn`, `fp_tree`, `fp_rf`, `fp_svm`, `fp_svm_ovr`) for `mytune_seeds` / `myeval_seeds` | M7 (weights wired in), C2 (resolved by `fp_svm_ovr`) | §4.2–4.4, §5.2 |
-| `p1_baseline.R` | Project 1 ridge multinomial and LDA models, ported so they run on the same splits | M9 input; §4.5 baselines | §4.3, §4.5, §5.2 |
-| `q1_stage_main.R` | Q1 analysis | uses all of the above | §4 |
+| `p1_baseline.R` | Project 1 ridge multinomial and LDA models, ported so they run on the same splits; `fp_ridge` / `fp_lda` wrap them for `myeval_seeds` | M9 input; §4.6 baselines | §4.4, §4.6, §5.2 |
+| `q1_stage_main.R` | Q1 analysis, complete: grids, tuning, evaluation, P1 baselines, figures, LaTeX tables, bootstrap gap | uses all of the above | §4 |
 | `q2_cirrhosis_main.R` | Q2 analysis | | §5 |
 | `q3_cluster_main.R` | Q3 analysis | | §6 |
 
 Figures are saved to the root with `pdf('name.pdf'); …; dev.off()`, as in Project 1. `Rplots.pdf` is git-ignored.
+
+**Running Q1 (`q1_stage_main.R`).**
+- **Run time:** the first full run takes about 40 minutes; random forest is roughly half of that.
+- **Cache:** every tuning and evaluation result is saved in `cache/q1_*.rds`, so later runs only redraw figures and tables. Commit `cache/` if Raul should not have to rerun it.
+- **Changing a grid:** if a grid's *values* change but not its size, delete that model's cache file.
+- **Outputs:** `q1_*.pdf` figures and `q1_tables.tex` (booktabs), both in the root.
+- **Quick test:** `options(q1.tune = 1:3, q1.eval = 1001:1003, q1.cache = 'cache_test', q1.out = 'test_out')`.
+
+**Q1 report layout:** follows Project 1 §5's structure. Older §4.x references in this file use the previous numbering (§4.1 tuning, §4.5 comparison).
+
+| § | Content |
+|---|---|
+| 4.1 | Class balance and weights (cite the P1 Gini Monte Carlo/bootstrap) |
+| 4.2 | Tuning method |
+| 4.3 | kNN |
+| 4.4 | Tree and random forest (Gini by hand, OOB, importance vs. LDA) |
+| 4.5 | SVM (one-vs-one linear and radial, one-vs-rest linear) |
+| 4.6 | Comparison table in the style of P1 Table 23, confusion matrices, bootstrap gap |
 
 Departures from Project 1:
 - Cleaning lives in one file (`data_prep.R`) instead of being pasted into each main script.
@@ -167,8 +185,14 @@ Ordered by size and priority.
 - **What to write:** `myelbow(X, kmax, init, seed)` runs `mykmeans` for k = 1..kmax, returns SSCT, and draws `plot(1:kmax, ss, type='b')`. The plot is a base-R graphic.
 - G-means is optional. The elbow rule alone meets the requirement.
 
-### M9. Paired bootstrap of the accuracy gap (plot ready: `myhist_ref(boot, ci =, ref = 0, obs =)` in `plot_style.R`)
-- **Where:** §4.5, "Bootstrap CI for the accuracy gap between the best model and Project 1".
+### M9. Paired bootstrap of the accuracy gap ✅ built 2026-12-04 (`mc_bs.R`: `mypatient_correct`, `mygap_acc`, `mygap_bacc`, `mybootgap`; figure `q1_bootgap.pdf`)
+- **As built:**
+  - **What is resampled:** patients, not pooled test rows. Each patient appears in about 35% of the 500 evaluation test sets, so pooled rows are not independent and would give too narrow an interval.
+  - **Per-patient score:** for each model, the share of the patient's test appearances it got right.
+  - **Resampling:** `myboot` draws the 276 patients with replacement (B = 10,000). Both models' scores stay on the same row, so the gap is paired.
+  - **Models compared:** the best Project 2 model for each target, picked by its *tuning* mean so the evaluation seeds are not used to choose it, against the matching Project 1 ridge model.
+  - **Status:** this design was the AI's choice; Rob should review it.
+- **Where:** §4.6, "Bootstrap CI for the accuracy gap between the best model and Project 1".
 - **What to write:** no new core function. Write a `statfun` for `myboot`:
   `function(d) mean(d$pred_new == d$truth) - mean(d$pred_old == d$truth)`
   on a data frame of test-set rows. **Both models must be scored on the same test rows.**
@@ -251,4 +275,4 @@ Ordered by size and priority.
 | 2026-12-04 | **kNN tie rule: `'nearest'`.** A tied vote goes to the tied class with the closest neighbor. | `knn_ties = 'nearest'` in `classifiers.R`. Reason: the old rule always resolves ties toward the lowest stage, and unweighted votes are tied for 8–22% of test patients when k ≥ 3 (50-split measurement). The α = 0 model therefore differs slightly from the master `knn_classify`; equality was already verified under `'first'`. |
 | 2026-12-04 | **Q2 neural network: no weighted loss; tune the cutoff τ instead.** Weighting the classes mostly just moves the decision cutoff (weights 1.47 / 0.76 ≈ cutoff 0.34). A tuned τ gets that benefit without a third training dimension, keeps p̂ an honest probability, and ties back to Project 1's τ tuning. | M1 grid is `expand.grid(tau = …, H = 1:10, lambda = …)`. `fp_nn` must fit the network **once per (H, λ) and split** and reuse that fit for every τ (cache the last fit), so τ adds no training time. The Q1 method refit on `y_cirr` for §5.2 keeps its α grid as in Q1. |
 | 2026-12-04 | **Figures use wesanderson colors.** The team has permission to use the wesanderson package for plots. | Hex codes are copied into `plot_style.R` (identical colors) so the code runs without the package installed. Stages run cool to hot (blue = early, red = Stage 4); clusters use a different, qualitative set so they aren't read as stages. Cite: Ram K, Wickham H. *wesanderson: A Wes Anderson Palette Generator*, R package v0.3.7. |
-| 2026-12-04 | **Model selection: report both accuracy and balanced accuracy, separately.** Each answers a different question: accuracy is overall staging correctness (Project 1's headline metric), while balanced accuracy weights every stage equally, so it rewards detecting the rare Stage 1. | Each tuned model gets **two** chosen settings, `tu$best$acc` and `tu$best$bacc`. Each setting is evaluated separately with `myeval_seeds` on seeds 1001–1500. The §4.5 comparison table has an accuracy-tuned row and a balanced-accuracy-tuned row per model, with their own confusion matrices. Baselines match by metric: the accuracy-tuned rows compare with Project 1's ridge at λ = 31.6 (acc 0.505); the balanced-accuracy-tuned rows compare with ridge at λ = 0.001 (bacc 0.388). M9 bootstraps the gap for each metric against its matching baseline. |
+| 2026-12-04 | **Model selection: report both accuracy and balanced accuracy, separately.** Each answers a different question: accuracy is overall staging correctness (Project 1's headline metric), while balanced accuracy weights every stage equally, so it rewards detecting the rare Stage 1. | Each tuned model gets **two** chosen settings, `tu$best$acc` and `tu$best$bacc`. Each setting is evaluated separately with `myeval_seeds` on seeds 1001–1500. The §4.5 comparison table has an accuracy-tuned row and a balanced-accuracy-tuned row per model, with their own confusion matrices. Baselines match by metric: the accuracy-tuned rows compare with Project 1's **published** ridge model at λ = 10 (acc 0.505, Stage 4 0.682, P1 Table 23); the balanced-accuracy-tuned rows compare with ridge at λ = 0.001 (bacc 0.388). (Re-tuning with a grid up to 10^2.5 picks λ = 31.6 instead; Project 1's own grid stopped at 10, so we use the published row.) M9 bootstraps the gap for each metric against its matching baseline. |

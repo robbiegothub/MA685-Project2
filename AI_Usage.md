@@ -47,9 +47,11 @@ This file records every piece of the project that was made or changed with help 
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `util_metrics.R` | `mypurity`, `myrand` (planned) | Cluster-vs-stage agreement (§6.3). HANDOFF M3 | Created TODO comments describing the planned functions. **No code written; functions do not exist yet** | stub |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `nn_backprop.R` | `mynn_init`, `mynn_forward`, `mynn_train`, `mynn_predict` (planned) | One-hidden-layer NN with own backprop (§5.1, requirement 2d). HANDOFF M1 | Created the file with a header, the planned model and loss in comments, and TODO comments. **No code written; functions do not exist yet** | stub |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `clustering.R` | k-means++ init, `myelbow` (planned) | k-means Phase 1 and elbow plot (§6.1), hierarchical notes (§6.2). HANDOFF M2/C5, M8, C1 | Created the file with a header and TODO comments describing the planned functions. **No code written; functions do not exist yet** | stub |
-| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `mc_bs.R` | `myindex_mc`, bootstrap gap `statfun` (planned) | Monte Carlo label shuffle (§6.3) and bootstrap CI for the accuracy gap (§4.5). HANDOFF M4, M9 | Created the file with a header and TODO comments describing the planned functions. **No code written; functions do not exist yet** | stub |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `mc_bs.R` | `myindex_mc` (planned) | Monte Carlo label shuffle (§6.3). HANDOFF M4 | Created the file with a header and TODO comments describing the planned function. **No code written; function does not exist yet** (the M9 part of this file is now built, see the `mybootgap` row) | stub |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `mc_bs.R` | `mypatient_correct`, `mygap_acc`, `mygap_bacc`, `mybootgap` | Paired bootstrap CI for the gap between the best Q1 model and the matching Project 1 ridge model (§4.6, bootstrap requirement). HANDOFF M9 | Wrote all four. **Design choice by the AI, for Rob to review:** resample patients (with each model's per-patient share correct over the evaluation splits) instead of pooled test rows, because the pooled rows repeat patients and are not independent | draft |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `dim_red.R` | `myembedplot` (planned) | 2-D PCA/Isomap plots colored by stage and by cluster (§6.4). HANDOFF M10, C3 | Created the file with a header and a TODO comment describing the planned function. **No code written; function does not exist yet** | stub |
-| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `q1_stage_main.R` | — | Q1 main script for §4 (kNN, tree/RF, SVM, comparison) | Wrote the `#IMPORTS` block (`source()` + `library()` calls) and one comment block per report subsection. **No analysis code yet** | stub |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `q1_stage_main.R` | — | Q1 main script for §4 (kNN, tree/RF, SVM, comparison) | 2026-12-04: wrote the `#IMPORTS` block and comment blocks. Later the same day: wrote the whole analysis. That covers the tuning grids (AI's proposal), tune/evaluate loops for 6 classifiers × 2 targets, P1 baselines on the same splits, root-node Gini and first split by hand vs. `rpart`, the RF out-of-bag error and importance vs. LDA, the confusion figures, the bootstrap gap, and the LaTeX tables. Smoke-tested on 3 + 3 seeds; **the full 500-seed run has not been done yet** | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `q1_stage_main.R` | `mycache`, `mysettinglabel`, `myfig_tune`, `fp_svm_rad` | Cache long runs as `.rds`; grid labels in LaTeX; two-panel tuning figure with one shared legend; radial-kernel SVM wrapper | Wrote all four | draft |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `q2_cirrhosis_main.R` | — | Q2 main script for §5 (NN, comparison) | Wrote the `#IMPORTS` block and one comment block per report subsection. **No analysis code yet** | stub |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `q3_cluster_main.R` | — | Q3 main script for §6 (k-means, hierarchical, agreement, visualization) | Wrote the `#IMPORTS` block and one comment block per report subsection. **No analysis code yet** | stub |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `.gitignore` | `Rplots.pdf` entry | Keeps R's automatic plot file out of the repo (it was committed by accident in Project 1) | Added one line | draft |
@@ -59,11 +61,40 @@ This file records every piece of the project that was made or changed with help 
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `p1_baseline.R` | `mylda_p1` | Project 1's LDA, needed by `lda_fit` | Copied Project 1's `mylda` and renamed it, because Project 2's `mylda` has a different signature and output. Default `plot` changed to `FALSE` | draft |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `p1_baseline.R` | `lda_fit`, `lda_pred`, `lda_eval`, `lda_imp` | Project 1 LDA baseline (§4.5) and LDA variable ranking vs. RF importance (§4.3) | Copied from Project 1 `multi_nom_main.R`. `lda_fit` now calls `mylda_p1`. `lda_eval` uses `mypartition` instead of its own `set.seed`/`sample` (same rows) | draft |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `p1_baseline.R` | `lda_groups` | Groups EdemaS/EdemaY into one predictor for `lda_imp` | Wrapped Project 1's one-line `grp3` expression in a function | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `p1_baseline.R` | `fp_ridge`, `fp_lda`; header | Project 1 ridge and LDA as `fitpred` wrappers, so they are scored on the same evaluation splits as the Q1 models and keep per-seed predictions for M9 (§4.6) | Wrote both wrappers. Verified on seeds 1001–1500: ridge λ = 10 gives P1 Table 23 exactly (0.505 / 0.373 / Stage 4 0.682), LDA with 2 discriminants gives P1 Table 25 (0.487 / 0.361). Rewrote the header: the published model is λ = 10, not 31.62 | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `classifiers.R` | `myrf_fit` | The random-forest fit behind `fp_rf`, reused for the out-of-bag and importance figures | Moved the fitting code out of `fp_rf` into its own function, with an `importance` argument; `fp_rf` gives the same predictions as before | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `hyper_param.R` | `mytexrow`, `mypicklabel`; `mytuneplot` (extended) | LaTeX "mean (SD)" table rows from `myeval_seeds`; chosen-setting label placed inside the plot; tuning plots for grids with 3 columns | Wrote `mytexrow` and `mypicklabel`. Changed `mytuneplot` to draw one line per combination of all non-x grid columns, to accept `legend_pos = 'none'`, and to use short labels | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `plot_style.R` | `myshortlabel`; `mytitle` (changed) | Short grid labels for small panels (α, γ, C); titles that don't overlap in narrow panels | Wrote `myshortlabel`. Changed `mytitle` to put the note under the title when the two would overlap | draft |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `AI_Usage.md` | — | This log | Wrote the guide, table and changelog. Added the "What the AI did" column on Rob's request | draft |
 
 ---
 
 ## Changelog
+
+### 2026-12-04, Q1 session (Rob, Claude Code, Claude Opus 5.5)
+
+- **Asked:** how to format Q1 from the Project 1 report (`proj2_ma685 (Copy).pdf`), what was missing, then "fill it in".
+- **Found:** Project 1's Stage 4 sensitivity 0.682 is Table 23's ridge model at λ = 10. Project 1's `tune_decay` grid stopped at 10, although the report text says 10^2.5. Our earlier re-tune (grid to 10^2.5) picked 31.62. `p1_baseline.R` and HANDOFF §6 now name the published λ = 10 row as the baseline.
+- **Wrote:**
+  - The full `q1_stage_main.R`.
+  - `fp_ridge`/`fp_lda` (`p1_baseline.R`) and `myrf_fit` (`classifiers.R`).
+  - `mytexrow`/`mypicklabel` (`hyper_param.R`), and `myshortlabel` (`plot_style.R`).
+  - M9 in `mc_bs.R`.
+- **Grids** (the AI's proposal; Rob to confirm):
+  - kNN: k = 1, 3, …, 25 × α.
+  - Tree: cp ∈ {0, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1} × α.
+  - RF: mtry ∈ {1, 2, 3, 4, 6, 8, 10, 14} × (none, classwt α = 0.5 / 1, sampsize).
+  - SVM linear (one-vs-one and one-vs-rest): C = 10^(−2…2) in steps of 0.5 × α.
+  - SVM radial (one-vs-one): C = 10^(−1…2) × γ ∈ {0.01, 0.03, 0.1} × α.
+- **Changed shared helpers:**
+  - `mytuneplot` handles 3-column grids and can skip its legend.
+  - `mytitle` stacks the note under the title in narrow panels.
+- **Verified:** smoke run on 3 + 3 seeds, end to end, with every figure checked visually. `fp_ridge` and `fp_lda` reproduce P1 Tables 23 and 25 on all 500 evaluation seeds. LDA importance has the same ranking as P1 Table 24; values are within about 0.02, closest with all 3 discriminants.
+- **Fixed during testing:**
+  - Titles and notes overlapped in the 2 × 4 confusion panels.
+  - The chosen-setting labels ran past the plot edge.
+  - Legends covered the curves (now one shared legend under both panels).
+- **Not done:** the full 500-seed run (about 40 minutes).
 
 ### 2026-12-04, later session (Rob, Claude Code, Claude Opus 5.5)
 

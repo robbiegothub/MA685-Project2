@@ -21,12 +21,19 @@
 #   - log_reg.R     -> its top-level read.csv removed (data comes from data_prep.R)
 #
 # Checked (2026-12-04): eval_multi and lda_eval give identical results to the original
-# Project 1 code. Re-run baselines on seeds 1001-1500 (lambda tuned on seeds 1-500,
-# grid c(0, 10^seq(-3, 2.5, 0.5))):
-#   Project 1 headline model = ridge multinom, XSet3, decay = 10^1.5 (31.62, tuned on
-#   accuracy): acc 0.505 (sd 0.043), bacc 0.372, Stage 1 recall 0, Stage 4 recall 0.705
-#   Same set, decay = 0.001 (tuned on balanced accuracy): acc 0.477, bacc 0.388
+# Project 1 code. Baselines on seeds 1001-1500, ridge multinom on XSet3:
+#   PUBLISHED Project 1 model (report Table 23) = decay = 10, tuned on accuracy:
+#     acc 0.505 (sd 0.045), bacc 0.373, Stage 1 recall 0, Stage 4 recall 0.682
+#     Project 1 tuned with tune_decay's default grid c(0, 10^seq(-3, 1, 0.5)), which
+#     stops at 10 (the report text says 10^2.5). Searching up to 10^2.5 picks 31.62
+#     instead (acc 0.505, bacc 0.372, Stage 4 recall 0.705). Project 2 compares with the
+#     PUBLISHED decay = 10 row.
+#   decay = 0.001 (tuned on balanced accuracy): acc 0.477, bacc 0.388
 #   LDA on XSet3: acc 0.487-0.494, bacc 0.342-0.369 for 1-3 discriminants
+#
+# fp_ridge / fp_lda (end of file) wrap these models in the fitpred form, so
+# myeval_seeds can score them on the same splits as the Project 2 classifiers and
+# keep their per-seed predictions for the paired bootstrap (M9)
 # =============================================================================
 
 library(nnet)
@@ -241,3 +248,27 @@ lda_imp = function(fit, grp){
 # What:    predictor groups for lda_imp (EdemaS and EdemaY count as one predictor, Edema)
 # Returns: character vector, one entry per column of X
 lda_groups = function(X) sub('^Edema[SY]$', 'Edema', colnames(X))
+
+
+# -----------------------------------------------------------------------------
+# Project 1 models in the fitpred(Xtr, ytr, Xte, p) form of hyper_param.R
+# -----------------------------------------------------------------------------
+
+# fp_ridge
+# What:    Project 1's ridge multinom as a fitpred wrapper: fit on the training rows,
+#          predict the stage with the largest probability. Xtr / Xte arrive standardized
+#          with the training statistics (myeval_seeds), which is what fit_pred did itself
+# Grid:    decay (ridge lambda). Published Project 1 values: 10 (accuracy), 0.001 (bal. acc.)
+fp_ridge = function(Xtr, ytr, Xte, p){
+  lv = levels(ytr)
+  P = multinom_probs(log_reg_general(ytr, Xtr, decay = p$decay)$bhats, Xte)
+  lv[apply(P, 1, which.max)]
+}
+
+# fp_lda
+# What:    Project 1's LDA (nearest centroid in discriminant space, with priors) as a
+#          fitpred wrapper
+# Grid:    dr (number of discriminants, 1-3; Project 1 kept 2 by its 95% rule)
+fp_lda = function(Xtr, ytr, Xte, p){
+  lda_pred(lda_fit(Xtr, ytr, p$dr), Xte)
+}

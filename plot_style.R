@@ -81,6 +81,16 @@ mymetriclabel = function(metric){
   metric
 }
 
+# Function: myshortlabel
+# What:    a tuning-grid label short enough for a small panel:
+#          'mtry=10, balance=classwt, alpha=1' -> 'mtry=10, classwt, α=1',
+#          'cost=0.1, gamma=0.03' -> 'C=0.1, γ=0.03'
+myshortlabel = function(lab){
+  lab = gsub('balance=', '', lab)
+  lab = gsub('alpha', 'α', gsub('gamma', 'γ', gsub('cost', 'C', lab)))
+  gsub('lambda', 'λ', lab)
+}
+
 # Function: mytheme
 # What:    sets the shared look for the next plots: serif font (close to the LaTeX
 #          text), horizontal axis numbers, short ticks, L-shaped box, grey axes.
@@ -106,11 +116,17 @@ mygrid = function(v = FALSE){
 # What:    left-aligned, non-bold title (cleaner than the default centered bold one).
 #          Report switch: options(ma685.titles = FALSE) hides every main title at
 #          once (the LaTeX caption labels the figure instead); the small note on
-#          the right (sub) is kept
+#          the right (sub) is kept. In a narrow panel where the two would overlap,
+#          the note goes on its own line under the title instead
 mytitle = function(main, sub = NULL){
-  if (!is.null(main) && isTRUE(getOption('ma685.titles', TRUE)))
-    title(main = main, adj = 0, font.main = 1, cex.main = 1.05, col.main = col_ink, line = 0.8)
-  if (!is.null(sub)) mtext(sub, side = 3, adj = 1, line = 0.8, cex = 0.75, col = col_axis)
+  show_main = !is.null(main) && isTRUE(getOption('ma685.titles', TRUE))
+  stack = show_main && !is.null(sub) &&
+    strwidth(main, cex = 1.05) + strwidth(sub, cex = 0.75) > 0.95*diff(par('usr')[1:2])
+  if (show_main)
+    title(main = main, adj = 0, font.main = 1, cex.main = 1.05, col.main = col_ink,
+          line = if (stack) 1.25 else 0.8)
+  if (!is.null(sub)) mtext(sub, side = 3, adj = if (stack) 0 else 1, line = if (stack) 0.25 else 0.8,
+                           cex = 0.75, col = col_axis)
 }
 
 
