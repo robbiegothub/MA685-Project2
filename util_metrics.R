@@ -43,11 +43,48 @@ myscores = function(pred, truth, lv){
 
 
 # HANDOFF M7: myclassweights
-# What:    w_k = n / (K * n_k), so each class carries equal total weight
-# When:    imbalance option for weighted kNN, randomForest(classwt =),
-#          svm(class.weights =)
-# Returns: named vector of weights, one per class
-# TODO
+# What:    class weights w_k = ( n / (K * n_k) )^alpha from the labels given
+#          alpha = 0  -> every weight 1 (unweighted)
+#          alpha = 1  -> full inverse-frequency weights (each class carries equal total weight)
+#          alpha = 0.5 -> in between (square root)
+#          A class with no members gets weight 1 (it has no votes to scale anyway)
+# When:    ALWAYS from the TRAINING labels of the current split (team decision), then
+#          passed to knn_weighted, svm(class.weights =), randomForest(classwt =), rpart weights.
+#          alpha is a tuned parameter (team decision: grid alpha in {0, 0.5, 1})
+# Returns: named vector of weights, one per class level
+myclassweights = function(y, alpha = 1){
+  y = factor(y)
+  nk = table(y); n = sum(nk); K = length(nk)
+  w = ifelse(nk > 0, (n/(K*pmax(nk, 1)))^alpha, 1)
+  return(setNames(as.numeric(w), names(nk)))
+}
+
+
+# HANDOFF M7 / C4: knn_weighted
+# What:    k-NN with a class-weighted vote: score_k = w_k * (number of the k nearest
+#          training points in class k), prediction = class with the largest score.
+#          Euclidean distance, as knn_classify. w = NULL gives every class weight 1,
+#          and then ties = 'first' reproduces knn_classify exactly.
+#          ties = 'first'   -> the tied class that comes first in levels(Ytr) (knn_classify's rule)
+#          ties = 'nearest' -> the tied class whose closest neighbor is nearest to the point
+#          Scores within a relative 1e-9 of the maximum count as tied, so ties created by
+#          floating-point rounding of the weights are treated as the ties they are
+# When:    Section 4.2; called through fp_knn in classifiers.R
+# Returns: predicted class for each row of Zte
+knn_weighted = function(Ztr, Ytr, Zte, k, w = NULL, ties = 'nearest'){
+  Ztr = as.matrix(Ztr); Zte = as.matrix(Zte)
+  Ytr = factor(Ytr); lv = levels(Ytr)
+  w = if (is.null(w)) setNames(rep(1, length(lv)), lv) else w[lv]
+  apply(Zte, 1, function(z){
+    d = sqrt(colSums((t(Ztr) - z)^2))
+    nn = order(d)[1:k]
+    score = w * as.vector(table(factor(Ytr[nn], levels = lv)))
+    top = which(score >= max(score)*(1 - 1e-9))
+    if (length(top) == 1 || ties == 'first') return(lv[top[1]])
+    # this will pick, among the tied classes, the one that appears first in distance order
+    lv[top][which.min(match(lv[top], as.character(Ytr[nn])))]
+  })
+}
 
 
 # HANDOFF M3: mypurity

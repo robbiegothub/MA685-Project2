@@ -8,7 +8,13 @@
 #
 # Model:  A = sigmoid(X W1 + b1)   (n x H),   yhat = sigmoid(A W2 + b2)
 # Loss:   cross-entropy + (lambda/2) * (||W1||^2 + ||W2||^2)   <- displayed LaTeX equation
-# Inputs must be standardized with training statistics (mystdsplit).
+# Inputs must be standardized with training statistics (mytune_seeds does this).
+#
+# Team decision (2026-12-04): NO weighted loss. The class imbalance (94 vs. 182) is
+# handled by tuning the cutoff tau instead: predict Stage 4 when yhat >= tau.
+# Tuning grid: expand.grid(tau = ..., H = 1:10, lambda = ...). The fitpred wrapper
+# (fp_nn, classifiers.R) must train ONCE per (H, lambda, split) and reuse that
+# network for every tau, so tau adds no training time.
 # =============================================================================
 
 
@@ -34,6 +40,6 @@
 
 
 # HANDOFF M1: mynn_predict
-# What:    class '4' if yhat >= tau, else '1-3'
+# What:    class '4' if yhat >= tau, else '1-3' (tau is TUNED, not fixed at 0.5)
 # Returns: factor with levels c('1-3', '4')
 # TODO

@@ -31,6 +31,7 @@ Every file sits in the repo root, as in `MA685-Project1`. Main scripts start wit
 | `mc_bs.R` | Monte Carlo label shuffle, bootstrap gap | M4, M9 | §6.3, §4.5 |
 | `dim_red.R` | 2-D embedding plots | M10, C3 | §6.4 |
 | `plot_style.R` | Shared wesanderson colors (hex codes typed in, so the package isn't required to run) and base-R styling helpers | – | every figure; cite wesanderson in References |
+| `classifiers.R` | One `fitpred` wrapper per classifier (`fp_knn`, `fp_tree`, `fp_rf`, `fp_svm`, `fp_svm_ovr`) for `mytune_seeds` / `myeval_seeds` | M7 (weights wired in), C2 (resolved by `fp_svm_ovr`) | §4.2–4.4, §5.2 |
 | `p1_baseline.R` | Project 1 ridge multinomial and LDA models, ported so they run on the same splits | M9 input; §4.5 baselines | §4.3, §4.5, §5.2 |
 | `q1_stage_main.R` | Q1 analysis | uses all of the above | §4 |
 | `q2_cirrhosis_main.R` | Q2 analysis | | §5 |
@@ -117,7 +118,8 @@ Ordered by size and priority.
   - `mynn_forward(X, net)`: hidden layer `A = mylogistic(X W1 + b1)`, output `yhat = mylogistic(A W2 + b2)`
   - `mynn_train(X, y, H, lambda, eta, epochs, seed)`: cross-entropy loss plus weight decay (λ/2)·(‖W1‖² + ‖W2‖²), backprop gradients, gradient descent
   - `mynn_predict(net, X, tau = 0.5)`: 0/1 class
-- **Tuning:** H ∈ {1,…,10}, λ on a log grid (e.g. 10^-4 … 10^0), aggregated over seeds (M5). Option: tune on accuracy vs. on Stage 4 sensitivity.
+  - `fp_nn` (in `classifiers.R`): the `fitpred` wrapper. It caches the last fit so every τ for the same (H, λ, split) reuses one trained network
+- **Tuning:** H ∈ {1,…,10}, λ on a log grid (e.g. 10^-4 … 10^0), and the cutoff τ (team decision 2026-12-04: no weighted loss, see §6), aggregated over seeds (M5). Reported twice, as everywhere: accuracy-tuned and balanced-accuracy-tuned. Stage 4 sensitivity (`sens_4`) is available as an extra tuning target.
 - **LaTeX:** the loss with weight decay is one of our displayed equations.
 
 ### M2. k-means++ initialization
@@ -153,7 +155,7 @@ Ordered by size and priority.
   - balanced accuracy (mean of the sensitivities)
 - **Why balanced accuracy:** the Project 1 model never predicted Stage 1 (n = 12), and plain accuracy hides that.
 
-### M7. Class weights and weighted-vote kNN
+### M7. Class weights and weighted-vote kNN ✅ built 2026-12-04 (`myclassweights`, `knn_weighted` in `util_metrics.R`; wired into every wrapper in `classifiers.R`. Tie rule and Q2 weighting still open, see §6)
 - **Where:** §3 (class counts and w_k), §4.2 (weighted kNN option), §4.3 (`classwt` for RF), §4.4 (`class.weights` for `svm`).
 - **What to write:**
   - `myclassweights(y)`: w_k = n / (K·n_k)
@@ -187,7 +189,7 @@ Ordered by size and priority.
   - Its O(n³) loop with submatrix extraction will be slow at n = 276.
 - **Change:** draw the dendrogram and cut the tree with `hclust(dist(Z), method = 'complete')` (or `'ward.D2'`). Use `myagglom(..., linkage = 'complete')` only as a **cross-check**: its labels at the chosen k should match `cutree(hclust(...), k)` up to relabelling. If we choose Ward, either add a Ward option to `myagglom` (Lance–Williams update) or say in the report that Ward is from `hclust` only.
 
-### C2. `mysvm_ovr`: linear kernel only, and fails with `Stage ~ .`
+### C2. `mysvm_ovr`: linear kernel only, and fails with `Stage ~ .` ✅ resolved 2026-12-04: `fp_svm_ovr` in `classifiers.R` works on matrices (no formula) and takes `kernel` / `gamma`; the master `mysvm_ovr` is left as is and not used
 - **Problem 1:** the kernel is hardcoded to `'linear'`. Our outline offers a radial kernel option (C and γ).
   - **Change:** add `kernel = 'linear'` and `gamma = NULL` arguments and pass them through to `svm()`.
 - **Problem 2:** the function rebuilds the formula with `update(form, Y2 ~ .)`. I tested this in R 4.5.2. With `form = Stage ~ .` it **errors** ("'.' in formula and no 'data' argument"). With an explicit formula (`Stage ~ Bilirubin + Albumin + …`) it works and gives `Y2 ~ Bilirubin + Albumin + …`.
@@ -198,7 +200,7 @@ Ordered by size and priority.
 - **Problem:** the outline lists "t-SNE (or Isomap)". t-SNE needs `Rtsne`, which is not a lecture package.
 - **Change:** use Isomap (`myisomap`), and optionally LLE (`mylle`), both already written. Update the outline wording in §6.4. The tuning parameter becomes the neighbourhood size k, tried at three or more values starting from `mysmallestk`.
 
-### C4. `knn_classify`: add class weights
+### C4. `knn_classify`: add class weights ✅ done 2026-12-04 as a separate `knn_weighted` in `util_metrics.R` (master `knn_classify` untouched, per team decision)
 - See M7. Add an optional `w` argument. With `w = NULL` the current behaviour is unchanged.
 
 ### C5. `myinit`: add k-means++
@@ -242,5 +244,11 @@ Ordered by size and priority.
 
 | Date | Decision | What it means for the code and report |
 |---|---|---|
+| 2026-12-04 | **Class weights (M7):** weight strength α is a tuned parameter in {0, 0.5, 1}, with w_k = (n/(K n_k))^α. | Grids include `alpha`, e.g. `expand.grid(k = …, alpha = c(0, 0.5, 1))`. α = 0 is the unweighted model. |
+| 2026-12-04 | **Weights come from each training split**, not the full data. | `myclassweights(ytr, alpha)` is called inside every wrapper, so test rows never influence the model. |
+| 2026-12-04 | **Random forest:** compare `balance = 'none' / 'classwt' / 'sampsize'` as a grid option. | `fp_rf`. A 3-split smoke test already showed `classwt` barely moves Stage 1 sensitivity while `sampsize` raises it sharply. Confirm with the full run. |
+| 2026-12-04 | **Code location:** weighted kNN is `knn_weighted` in `util_metrics.R` (master file untouched); one wrapper per model in the new `classifiers.R`. | – |
+| 2026-12-04 | **kNN tie rule: `'nearest'`.** A tied vote goes to the tied class with the closest neighbor. | `knn_ties = 'nearest'` in `classifiers.R`. Reason: the old rule always resolves ties toward the lowest stage, and unweighted votes are tied for 8–22% of test patients when k ≥ 3 (50-split measurement). The α = 0 model therefore differs slightly from the master `knn_classify`; equality was already verified under `'first'`. |
+| 2026-12-04 | **Q2 neural network: no weighted loss; tune the cutoff τ instead.** Weighting the classes mostly just moves the decision cutoff (weights 1.47 / 0.76 ≈ cutoff 0.34). A tuned τ gets that benefit without a third training dimension, keeps p̂ an honest probability, and ties back to Project 1's τ tuning. | M1 grid is `expand.grid(tau = …, H = 1:10, lambda = …)`. `fp_nn` must fit the network **once per (H, λ) and split** and reuse that fit for every τ (cache the last fit), so τ adds no training time. The Q1 method refit on `y_cirr` for §5.2 keeps its α grid as in Q1. |
 | 2026-12-04 | **Figures use wesanderson colors.** The team has permission to use the wesanderson package for plots. | Hex codes are copied into `plot_style.R` (identical colors) so the code runs without the package installed. Stages run cool to hot (blue = early, red = Stage 4); clusters use a different, qualitative set so they aren't read as stages. Cite: Ram K, Wickham H. *wesanderson: A Wes Anderson Palette Generator*, R package v0.3.7. |
 | 2026-12-04 | **Model selection: report both accuracy and balanced accuracy, separately.** Each answers a different question: accuracy is overall staging correctness (Project 1's headline metric), while balanced accuracy weights every stage equally, so it rewards detecting the rare Stage 1. | Each tuned model gets **two** chosen settings, `tu$best$acc` and `tu$best$bacc`. Each setting is evaluated separately with `myeval_seeds` on seeds 1001–1500. The §4.5 comparison table has an accuracy-tuned row and a balanced-accuracy-tuned row per model, with their own confusion matrices. Baselines match by metric: the accuracy-tuned rows compare with Project 1's ridge at λ = 31.6 (acc 0.505); the balanced-accuracy-tuned rows compare with ridge at λ = 0.001 (bacc 0.388). M9 bootstraps the gap for each metric against its matching baseline. |
