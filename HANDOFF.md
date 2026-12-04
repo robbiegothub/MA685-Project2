@@ -30,6 +30,7 @@ Every file sits in the repo root, as in `MA685-Project1`. Main scripts start wit
 | `clustering.R` | k-means++, elbow, hierarchical notes | M2/C5, M8, C1 | §6.1–6.2 |
 | `mc_bs.R` | Monte Carlo label shuffle, bootstrap gap | M4, M9 | §6.3, §4.5 |
 | `dim_red.R` | 2-D embedding plots | M10, C3 | §6.4 |
+| `plot_style.R` | Shared wesanderson colors (hex codes typed in, so the package isn't required to run) and base-R styling helpers | – | every figure; cite wesanderson in References |
 | `p1_baseline.R` | Project 1 ridge multinomial and LDA models, ported so they run on the same splits | M9 input; §4.5 baselines | §4.3, §4.5, §5.2 |
 | `q1_stage_main.R` | Q1 analysis | uses all of the above | §4 |
 | `q2_cirrhosis_main.R` | Q2 analysis | | §5 |
@@ -132,7 +133,7 @@ Ordered by size and priority.
   - `myrand(cl, y)`: (agreements over all pairs) / C(n,2). Optionally also the adjusted Rand index.
 - **Used on:** k-means, agglomerative and DIANA labels vs. Stage.
 
-### M4. Monte Carlo label-shuffle test
+### M4. Monte Carlo label-shuffle test (plot ready: `myhist_ref(null, obs =, crit =)` in `plot_style.R`)
 - **Where:** §6.3. **Meets the Monte Carlo simulation requirement.**
 - **Why:** a purity or Rand value means nothing without a baseline. Shuffling Stage gives what the index looks like when clusters and stage are unrelated.
 - **What to write:** `myindex_mc(cl, y, indexfun, nmc = 5000, seed)` repeatedly computes `indexfun(cl, sample(y))`. It returns the null distribution, the 95th percentile and a p-value, in the same style as `mygini_mc`. Plot it with `hist()` and mark the observed value with `abline(v=)` (this also counts as a base-R graphic).
@@ -164,14 +165,14 @@ Ordered by size and priority.
 - **What to write:** `myelbow(X, kmax, init, seed)` runs `mykmeans` for k = 1..kmax, returns SSCT, and draws `plot(1:kmax, ss, type='b')`. The plot is a base-R graphic.
 - G-means is optional. The elbow rule alone meets the requirement.
 
-### M9. Paired bootstrap of the accuracy gap
+### M9. Paired bootstrap of the accuracy gap (plot ready: `myhist_ref(boot, ci =, ref = 0, obs =)` in `plot_style.R`)
 - **Where:** §4.5, "Bootstrap CI for the accuracy gap between the best model and Project 1".
 - **What to write:** no new core function. Write a `statfun` for `myboot`:
   `function(d) mean(d$pred_new == d$truth) - mean(d$pred_old == d$truth)`
   on a data frame of test-set rows. **Both models must be scored on the same test rows.**
 - **Note:** to get `pred_old`, we must refit the Project 1 ridge/LDA model on the same split.
 
-### M10. Embedding plot helper (small)
+### M10. Embedding plot helper (small) ✅ covered 2026-12-04 by `plot_style.R`: `mygroupplot` (stage or cluster coloring) + `mypanels` / `mylegend_outer` for the 2 × 3 grid. `dim_red.R` only needs the loop over k values.
 - **Where:** §6.4. Item 5 requires a 2-D plot colored by stage **and** by cluster, with the tuning parameter tried at more than one value.
 - **What to write:** `myembedplot(Y2, col_by, main)` is a base-R `plot` + `legend` wrapper. Use `par(mfrow=c(2,3))` for Isomap at k = k_min, k_min+5 and k_min+10, colored by stage and by cluster.
 
@@ -241,4 +242,5 @@ Ordered by size and priority.
 
 | Date | Decision | What it means for the code and report |
 |---|---|---|
+| 2026-12-04 | **Figures use wesanderson colors.** The team has permission to use the wesanderson package for plots. | Hex codes are copied into `plot_style.R` (identical colors) so the code runs without the package installed. Stages run cool to hot (blue = early, red = Stage 4); clusters use a different, qualitative set so they aren't read as stages. Cite: Ram K, Wickham H. *wesanderson: A Wes Anderson Palette Generator*, R package v0.3.7. |
 | 2026-12-04 | **Model selection: report both accuracy and balanced accuracy, separately.** Each answers a different question: accuracy is overall staging correctness (Project 1's headline metric), while balanced accuracy weights every stage equally, so it rewards detecting the rare Stage 1. | Each tuned model gets **two** chosen settings, `tu$best$acc` and `tu$best$bacc`. Each setting is evaluated separately with `myeval_seeds` on seeds 1001–1500. The §4.5 comparison table has an accuracy-tuned row and a balanced-accuracy-tuned row per model, with their own confusion matrices. Baselines match by metric: the accuracy-tuned rows compare with Project 1's ridge at λ = 31.6 (acc 0.505); the balanced-accuracy-tuned rows compare with ridge at λ = 0.001 (bacc 0.388). M9 bootstraps the gap for each metric against its matching baseline. |

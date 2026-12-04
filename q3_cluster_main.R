@@ -6,6 +6,7 @@
 
 #IMPORTS
 source('685_MASTER_Doc.R')
+source('plot_style.R')
 source('util_metrics.R')
 source('clustering.R')
 source('mc_bs.R')
@@ -40,3 +41,5 @@ library(cluster)
 #6.4 VISUALIZATION
 # mypca + myisomap at k = mysmallestk(Z), +5, +10, colored by stage and by cluster
 # TODO
+
+

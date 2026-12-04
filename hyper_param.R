@@ -5,7 +5,8 @@
 # ridge multinom only to ANY model, via a small fitpred() wrapper per model.
 #
 # Use:  source('hyper_param.R')   (needs mypartition from 685_MASTER_Doc.R and
-#                                  myconfusion / myscores from util_metrics.R)
+#                                  myconfusion / myscores from util_metrics.R;
+#                                  mytuneplot also needs plot_style.R)
 # Report: Section 4.1 Tuning Methodology; used by every classifier in 4.2-4.4 and 5.1
 # Requirement: 3a (hyper-parameters justified over more than one partition),
 #              3b (accuracy + confusion matrix on held-out data)
@@ -152,29 +153,49 @@ myeval_seeds = function(X, y, fitpred, param, seeds = 1001:1500, ptrain = 0.65, 
 #          value marked. One parameter: x = that parameter. Two parameters: x = the
 #          first, one line per value of the second. xfun transforms x (e.g. log10);
 #          legend_pos moves the legend ('topright', 'bottomleft', ...) if it covers lines
+#          Styling (wesanderson colors, serif font, guide lines, shaded sd band)
+#          comes from plot_style.R, which must be sourced first
 # When:    one figure per tuned model (counts toward the 4 base-R graphics)
 # Returns: nothing (draws a plot)
 mytuneplot = function(tu, metric = 'acc', xfun = identity, xlab = names(tu$grid)[1],
-                      ylab = metric, main = paste('Tuning:', metric, 'over', length(tu$seeds), 'seeds'),
+                      ylab = mymetriclabel(metric), main = mymetriclabel(metric),
                       legend_pos = 'bottomright'){
+  op = mytheme(); on.exit(par(op))
   m = tu$mean[metric, ]; s = tu$sd[metric, ]
   x = xfun(tu$grid[[1]])
+  ib = which.max(m)
+  sub = paste('mean over', length(tu$seeds), 'splits')
   if (ncol(tu$grid) == 1){
-    plot(x, m, type = 'b', pch = 16, ylim = range(c(m - s, m + s), na.rm = TRUE),
-         xlab = xlab, ylab = ylab, main = main)
-    lines(x, m + s, lty = 2); lines(x, m - s, lty = 2)
-    abline(v = x[which.max(m)], col = 'red', lty = 3)
-    legend(legend_pos, c('mean', 'mean +/- sd', 'chosen'), lty = c(1, 2, 3),
-           col = c('black', 'black', 'red'), bg = 'white')
+    yr = range(c(m - s, m + s), na.rm = TRUE)
+    plot(x, m, type = 'n', ylim = yr + c(0, 0.06)*diff(yr), xlab = xlab, ylab = ylab)
+    mygrid()
+    # this will shade the +/- 1 sd band across seeds, then draw the mean on top
+    polygon(c(x, rev(x)), c(m + s, rev(m - s)), col = myalpha(col_band, 0.30), border = NA)
+    lines(x, m, lwd = 2, col = col_ink)
+    points(x, m, pch = 21, bg = 'white', col = col_ink, cex = 0.9)
+    # this will highlight and label the chosen setting
+    segments(x[ib], par('usr')[3], x[ib], m[ib], lty = 3, col = col_pick)
+    points(x[ib], m[ib], pch = 21, bg = col_pick, col = 'white', cex = 1.6, lwd = 1.5)
+    text(x[ib], m[ib], tu$labels[ib], pos = 3, offset = 0.7, cex = 0.8, col = col_pick)
+    legend(legend_pos, c('mean', '± 1 sd across splits', 'chosen'),
+           lwd = c(2, 10, NA), pch = c(21, NA, 21), pt.bg = c('white', NA, col_pick),
+           col = c(col_ink, myalpha(col_band, 0.30), col_pick), pt.cex = c(0.9, NA, 1.4),
+           bty = 'n', cex = 0.8, text.col = col_ink)
   } else {
-    g2 = tu$grid[[2]]; u2 = unique(g2)
-    plot(range(x), range(m, na.rm = TRUE), type = 'n', xlab = xlab, ylab = ylab, main = main)
+    g2 = tu$grid[[2]]; u2 = unique(g2); cols = pal_ramp(length(u2))
+    yr = range(m, na.rm = TRUE)
+    plot(range(x), yr + c(0, 0.10)*diff(yr), type = 'n', xlab = xlab, ylab = ylab)
+    mygrid()
     for (j in seq_along(u2)){
       w = g2 == u2[j]
-      lines(x[w], m[w], type = 'b', pch = 16, col = j)
+      lines(x[w], m[w], lwd = 2, col = cols[j])
+      points(x[w], m[w], pch = 21, bg = 'white', col = cols[j], cex = 0.9)
     }
-    points(x[which.max(m)], max(m, na.rm = TRUE), pch = 1, cex = 2.5, col = 'red')
+    points(x[ib], m[ib], pch = 21, bg = col_pick, col = 'white', cex = 1.6, lwd = 1.5)
+    text(x[ib], m[ib], tu$labels[ib], pos = 3, offset = 0.7, cex = 0.8, col = col_pick)
     legend(legend_pos, paste(names(tu$grid)[2], '=', signif(u2, 3)),
-           col = seq_along(u2), lty = 1, pch = 16, bg = 'white')
+           col = cols, lwd = 2, pch = 21, pt.bg = 'white', bty = 'n', cex = 0.8,
+           text.col = col_ink)
   }
+  mytitle(main, sub)
 }
