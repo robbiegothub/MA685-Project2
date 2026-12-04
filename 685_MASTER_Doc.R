@@ -1225,3 +1225,50 @@ mysmallestk = function(X, kmax = 20){
   for (k in 1:kmax) if (!any(is.infinite(mygeodesic(X, k)))) return(k)
   return(NA)
 }
+
+# forgot lle here it is 
+                    
+# Function 60: mylleweights
+# What:    LLE reconstruction weights. For each x_i: its k nearest neighbours (Euclidean,
+#          not counting itself), local Gram matrix C = Z Z' with Z = neighbours - x_i,
+#          ridge C + r tr(C) I, solve Cw = 1, rescale so the weights sum to one
+# When:    step 1-2 of LLE. The ridge is needed whenever k > p (C has rank <= min(k, p))
+# Returns: list(W (n x n, row i rebuilds x_i), trC (tr(C) before the ridge, per point))
+mylleweights = function(X, k, r = 1e-3){
+  X = as.matrix(X)
+  n = nrow(X)
+  D = as.matrix(dist(X))
+  W = matrix(0, n, n)
+  trC = rep(0, n)
+  for (i in 1:n) {
+    # this will pick the k nearest neighbours, skipping the point itself
+    nb = order(D[i, ])[2:(k + 1)]
+    # this will subtract x_i from each neighbour row
+    Z = sweep(X[nb, , drop = FALSE], 2, X[i, ])
+    C = Z %*% t(Z)
+    trC[i] = sum(diag(C))
+    # this will add the ridge, solve Cw = 1 and rescale to sum one
+    C = C + r * trC[i] * diag(k)
+    w = solve(C, rep(1, k))
+    W[i, nb] = w / sum(w)
+  }
+  return(list(W = W, trC = trC))
+}
+
+# Function 61: mylle
+# What:    LLE embedding: M = (I - W)'(I - W), coordinates = eigenvectors of the 2nd to
+#          (dr+1)th SMALLEST eigenvalues (the smallest is the constant vector, skipped).
+#          No rescaling by eigenvalues (unlike classical MDS)
+# When:    non-linear dimension reduction using only local relations (sparse, no
+#          geodesics). Says nothing about far-apart distances; sign / rotation arbitrary
+# Returns: list(Y, W, M, values (smallest dr+1 eigenvalues), trC)
+mylle = function(X, k, dr = 2, r = 1e-3){
+  lw = mylleweights(X, k, r)
+  n = nrow(lw$W)
+  IW = diag(n) - lw$W
+  M = t(IW) %*% IW
+  e = eigen(M, symmetric = TRUE)
+  # this will take columns n-1 down to n-dr (eigen() sorts largest to smallest)
+  Y = e$vectors[, (n - 1):(n - dr), drop = FALSE]
+  return(list(Y = Y, W = lw$W, M = M, values = e$values[n:(n - dr)], trC = lw$trC))
+}
