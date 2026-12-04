@@ -1,0 +1,209 @@
+# MA685 Project 2: Function Handoff
+
+**Purpose:** a map from the Project 2 requirements (`ProjectOutine.pdf`) and our report outline (`MA685_Project_2.pdf`) to the R code in `685_MASTER_Doc.R`. It covers:
+
+1. what we already have and where each function goes in the report
+2. what is missing and where it would be used
+3. what has to change in existing functions, and why
+
+**Report deadline:** Wed 12/16/26, 11:59pm on UL. The optional printed draft is due in class Wed 12/9/26.
+
+**Data:** `cirrhosis.csv`, the 276 complete-case trial patients. The class label is `Stage` (1–4). Q2 uses a binary label: Stage 4 vs. Stages 1–3.
+
+> **Appendix rule:** the requirements forbid "black-box" sourcing. Every function we call in the report must be printed in the Code Appendix (§8.4 Helper Functions). Copy in only the functions we actually use, not the whole master file. The `source('685.Func.R')` line at the top of the master file must not appear in the report.
+>
+> **Allowed packages** (used in lecture): `rpart`, `randomForest`, `e1071` (`svm`, `tune`), `cluster` (`diana`), `stats` (`kmeans`, `hclust`). Nothing else. In particular, t-SNE (`Rtsne`) is not allowed.
+
+---
+
+## 1. What we already have (keep and use)
+
+Line numbers refer to `685_MASTER_Doc.R`.
+
+### Shared tools (used in every section)
+
+| Function | Line | What it does | Where we use it |
+|---|---|---|---|
+| `mypartition(n, ptrain, seed)` | 517 | Random 65/35 train/test split for one seed | §4.1 tuning method. Called once per seed inside the seed-aggregation loop (see missing item M5). |
+| `mystdsplit(Xtr, Xte)` | 846 | Z-scores train **and** test with the *training* mean and SD | Before kNN (§4.2), SVM (§4.4), NN (§5.1) and any distance-based method. Avoids test-set leakage. |
+| `myaccuracy(pred, truth)` | 542 | Proportion correct | Every classifier. It is only one of the metrics we need (see M6). |
+| `myclassify(P, levels)` | 541 | Picks the arg-max class from a probability matrix | Turning NN or RF probabilities into labels |
+| `mylogistic(x)` | 501 | Sigmoid 1/(1+e^-x) | **Reuse as the NN activation** (M1). Its derivative is `s*(1-s)`. |
+| `myboot(x, statfun, ...)` | 602 | Percentile bootstrap CI that resamples rows | §4.5 bootstrap CI for the accuracy gap. **Meets the bootstrapping requirement.** Needs a `statfun` (M9). |
+
+### Q1: Predicting Histologic Stage (§4)
+
+| Function | Line | Where it goes |
+|---|---|---|
+| `knn_classify(Ztr, Ytr, Zte, k)` | 860 | §4.2 kNN with plain majority vote, Euclidean distance on z-scored predictors. Tune `k ∈ {1,3,…,25}`. |
+| `gini(Y)` / `impure(Y)` | 893 / 620 | §4.3 shows the Gini impurity equation and computes the root-node impurity by hand. This links the LaTeX to the numbers. |
+| `gain`, `best_split` | 897 / 902 | §4.3 (optional) computes the first split by hand and checks it against `rpart`'s root split |
+| `myentropy(Y)` | 913 | §4.3 entropy alternative, if we want to compare it with Gini |
+| `rpart(..., method='class')` | built-in | §4.3 decision tree. Tune `cp` (or `maxdepth`). |
+| `randomForest(...)` | built-in | §4.3 random forest. Tune `mtry`. Use `plot(rf)` for the OOB error vs. `ntree` plot. Use `importance(rf)` / `varImpPlot` for variable importance. Imbalance options: `classwt=` or `strata=`/`sampsize=`. |
+| `mylda(X, class)` | 681 | §4.3 recomputes the Project 1 LDA ranking so we can compare it with RF importance |
+| `svm(...)`, `tune(...)` | built-in (e1071) | §4.4 one-vs-one SVM (the default in `svm()`). Tune `cost ∈ {10^-2,…,10^2}` (and `gamma` for the radial kernel). |
+| `mysvmcoef(fit, data, yname, pos)` | 930 | §4.4 (linear kernel) hyperplane coefficients and margin width for discussion |
+| `myovo_votes(dv)` | 944 | §4.4 shows how OvO voting picks a class for one patient |
+| `mysvm_ovr(form, train, test, yname, lv, cost)` | 958 | §4.4 one-vs-rest with 4 binary SVMs fit by hand. **Needs changes (C2).** |
+
+### Q2: Flagging Cirrhosis (§5)
+
+Nothing usable yet. The neural network must be written from scratch (M1). `mylogistic`, `mystdsplit` and `mypartition` are the only pieces we can reuse.
+
+### Q3: Do natural patient groups match the Ludwig stages? (§6)
+
+| Function | Line | Where it goes |
+|---|---|---|
+| `myinit(X, k, method, seed)` | 996 | §6.1 Phase 1. It currently has `bbox`, `forgy` and `rp`, **not k-means++** (M2). |
+| `mynearest`, `lloyd(X, C)` | 1019 / 1031 | §6.1 Phase 2 (Lloyd). |
+| `macqueen(X, C)` | 1020 | §6.1 alternative Phase 2 (optional comparison) |
+| `mykmeans(X, k, init, method, seed)` | 1049 | §6.1 runs one Phase 1 + Phase 2 combination. Compare its SSCT and labels with `kmeans(X, k, nstart=50)`. |
+| `ssct(X, lab)` | 980 | §6.1 within-cluster SS, the y-axis of the elbow plot (M8) |
+| `myagglom(X, k, linkage)` | 1070 | §6.2 own agglomerative clustering, as a cross-check against `hclust`. **See C1.** |
+| `hclust(dist(Z), method)` + `plot()` / `cutree()` | built-in | §6.2 agglomerative **dendrogram** and cut |
+| `mydivisive(X, k)` | 1098 | §6.2 own DIANA, as a cross-check against `cluster::diana` |
+| `cluster::diana(Z)` + `plot(as.hclust(...))` | built-in | §6.2 divisive **dendrogram** and cut |
+| `mypca(X, tau, dr, plot)` | 659 | §6.4 PCA. Its first 2 PCs give the 2-D scatter. `plot=TRUE` draws a scree plot. |
+| `mygeodesic`, `mycmds`, `myisomap(X, k, dr)` | 1187 / 1205 / 1219 | §6.4 **Isomap** is our non-linear method (replaces t-SNE, see C3) |
+| `mysmallestk(X, kmax)` | 1224 | §6.4 smallest connected neighbourhood size. Start the Isomap `k` grid there. |
+| `mylleweights`, `mylle(X, k, dr)` | 1237 / 1265 | §6.4 optional second non-linear method (LLE) |
+
+### Functions in the master file we do NOT need for Project 2
+
+Leave these **out** of the appendix:
+
+`mysummary`, `mytotvar`, `myfwer`, `myelementci`, `mymaha*`, `whiten`, `rsphere`, `myppkl*`, `myonesample`, `myvartest`, `mybartlett`, `mybox`, `mytwosample_*`, `myscatter` (unless `mylda` is used, because `mylda` calls it), `mymvtests`, `mymanova`, `myvec`/`myunvec`, `mymmlr`, `mylogit`, `myrmse`, `mysoftmax`, `myallmodels`, `mymodeltable`, `mytautune`, `mygini_mc`, `mynewton`, `mysecant`, `mystdreg`, `myridge*`, `mypenfit`, `myfvals`, `mypcr`, `mywls`, `knn_regress`, `kurt`, `myicawhiten`, `myfastica`.
+
+---
+
+## 2. What is missing (needs to be written)
+
+Ordered by size and priority.
+
+### M1. Neural network with our own backpropagation (largest item)
+- **Where:** §5.1 (Q2: Stage 4 vs. 1–3). Required by item 2d.
+- **Why:** the requirements say "coded in base R with your own backpropagation". We have nothing for it.
+- **What to write:**
+  - `mynn_init(p, H, seed)`: random weights W1 (p×H), b1, W2 (H×1), b2
+  - `mynn_forward(X, net)`: hidden layer `A = mylogistic(X W1 + b1)`, output `yhat = mylogistic(A W2 + b2)`
+  - `mynn_train(X, y, H, lambda, eta, epochs, seed)`: cross-entropy loss plus weight decay (λ/2)·(‖W1‖² + ‖W2‖²), backprop gradients, gradient descent
+  - `mynn_predict(net, X, tau = 0.5)`: 0/1 class
+- **Tuning:** H ∈ {1,…,10}, λ on a log grid (e.g. 10^-4 … 10^0), aggregated over seeds (M5). Option: tune on accuracy vs. on Stage 4 sensitivity.
+- **LaTeX:** the loss with weight decay is one of our displayed equations.
+
+### M2. k-means++ initialization
+- **Where:** §6.1 Phase 1.
+- **Why:** our outline says "Own Phase 1 (k-means++)", but `myinit` only has bbox, Forgy and random partition.
+- **What to write:** add `method = 'kpp'` to `myinit`. Pick the first centroid uniformly at random. Pick each next centroid with probability ∝ D(x)², the squared distance to the nearest chosen centroid.
+- **Alternative:** change the outline to Forgy, which already exists. k-means++ is the stronger choice and only about 10 lines.
+
+### M3. Purity and Rand index
+- **Where:** §6.3 compares clusters with Stage. Required by item 4c ("purity or Rand index (presented in LaTeX)").
+- **What to write:**
+  - `mypurity(cl, y)`: (1/n)·Σ_clusters max_class n_ij, computed from `table(cl, y)`
+  - `myrand(cl, y)`: (agreements over all pairs) / C(n,2). Optionally also the adjusted Rand index.
+- **Used on:** k-means, agglomerative and DIANA labels vs. Stage.
+
+### M4. Monte Carlo label-shuffle test
+- **Where:** §6.3. **Meets the Monte Carlo simulation requirement.**
+- **Why:** a purity or Rand value means nothing without a baseline. Shuffling Stage gives what the index looks like when clusters and stage are unrelated.
+- **What to write:** `myindex_mc(cl, y, indexfun, nmc = 5000, seed)` repeatedly computes `indexfun(cl, sample(y))`. It returns the null distribution, the 95th percentile and a p-value, in the same style as `mygini_mc`. Plot it with `hist()` and mark the observed value with `abline(v=)` (this also counts as a base-R graphic).
+
+### M5. Tuning over many seeds
+- **Where:** §4.1 and every classifier in §4.2–4.4 and §5.1. Required by item 3a ("justified over more than one random testing/training partition … discussion of how much the partition affects the result").
+- **Why:** `mypartition` makes one split. We need a loop that tunes on seeds 1–500, picks the value, then evaluates on seeds 1001–1500, as in Project 1.
+- **What to write:** `mytune_seeds(X, y, grid, fitpred, seeds, metric)`. `fitpred(Xtr, ytr, Xte, param)` returns predictions for the test rows. The function returns a seeds × grid matrix of scores, the mean and SD per grid value, the best value per seed, and the SD of the chosen value. Write it once and pass each model in as a small `fitpred` wrapper.
+- **Report:** show the mean ± SD curve over the grid, which counts as a base-R graphic. Also report how often each value was chosen across seeds.
+
+### M6. Confusion-matrix metrics
+- **Where:** §4.5 comparison table and §5.2. Required by item 3b ("accuracy and a confusion matrix … for every classifier").
+- **What to write:** `myconfusion(pred, truth, levels)` returns:
+  - the confusion table (`table(factor(pred, levels), factor(truth, levels))`)
+  - accuracy
+  - per-class sensitivity (recall)
+  - balanced accuracy (mean of the sensitivities)
+- **Why balanced accuracy:** the Project 1 model never predicted Stage 1 (n = 12), and plain accuracy hides that.
+
+### M7. Class weights and weighted-vote kNN
+- **Where:** §3 (class counts and w_k), §4.2 (weighted kNN option), §4.3 (`classwt` for RF), §4.4 (`class.weights` for `svm`).
+- **What to write:**
+  - `myclassweights(y)`: w_k = n / (K·n_k)
+  - Add `w = NULL` to `knn_classify` so each neighbour's vote counts w_{y}
+- **Why:** this is our imbalance fix and part of the Project 2 "can the test be improved" storyline.
+
+### M8. Elbow curve for k-means
+- **Where:** §6.1. Required by item 4a ("number of clusters must be justified").
+- **What to write:** `myelbow(X, kmax, init, seed)` runs `mykmeans` for k = 1..kmax, returns SSCT, and draws `plot(1:kmax, ss, type='b')`. The plot is a base-R graphic.
+- G-means is optional. The elbow rule alone meets the requirement.
+
+### M9. Paired bootstrap of the accuracy gap
+- **Where:** §4.5, "Bootstrap CI for the accuracy gap between the best model and Project 1".
+- **What to write:** no new core function. Write a `statfun` for `myboot`:
+  `function(d) mean(d$pred_new == d$truth) - mean(d$pred_old == d$truth)`
+  on a data frame of test-set rows. **Both models must be scored on the same test rows.**
+- **Note:** to get `pred_old`, we must refit the Project 1 ridge/LDA model on the same split.
+
+### M10. Embedding plot helper (small)
+- **Where:** §6.4. Item 5 requires a 2-D plot colored by stage **and** by cluster, with the tuning parameter tried at more than one value.
+- **What to write:** `myembedplot(Y2, col_by, main)` is a base-R `plot` + `legend` wrapper. Use `par(mfrow=c(2,3))` for Isomap at k = k_min, k_min+5 and k_min+10, colored by stage and by cluster.
+
+---
+
+## 3. Changes to existing functions (and why)
+
+### C1. `myagglom`: no Ward linkage, no dendrogram, slow
+- **Problem:**
+  - It only supports single, complete and average linkage. Our outline says "Ward or complete".
+  - It returns merge heights but no merge matrix, so it cannot draw a dendrogram.
+  - Its O(n³) loop with submatrix extraction will be slow at n = 276.
+- **Change:** draw the dendrogram and cut the tree with `hclust(dist(Z), method = 'complete')` (or `'ward.D2'`). Use `myagglom(..., linkage = 'complete')` only as a **cross-check**: its labels at the chosen k should match `cutree(hclust(...), k)` up to relabelling. If we choose Ward, either add a Ward option to `myagglom` (Lance–Williams update) or say in the report that Ward is from `hclust` only.
+
+### C2. `mysvm_ovr`: linear kernel only, and fails with `Stage ~ .`
+- **Problem 1:** the kernel is hardcoded to `'linear'`. Our outline offers a radial kernel option (C and γ).
+  - **Change:** add `kernel = 'linear'` and `gamma = NULL` arguments and pass them through to `svm()`.
+- **Problem 2:** the function rebuilds the formula with `update(form, Y2 ~ .)`. I tested this in R 4.5.2. With `form = Stage ~ .` it **errors** ("'.' in formula and no 'data' argument"). With an explicit formula (`Stage ~ Bilirubin + Albumin + …`) it works and gives `Y2 ~ Bilirubin + Albumin + …`.
+  - **Change:** either always pass an explicit predictor formula, or rewrite the function to build the formula from a predictor-name vector (`reformulate(xnames, 'Y2')`).
+  - Do **not** fix it by passing `Y2 ~ .` directly: the training data frame still contains the `Stage` column, so `.` would leak the true label into the predictors.
+
+### C3. t-SNE becomes Isomap
+- **Problem:** the outline lists "t-SNE (or Isomap)". t-SNE needs `Rtsne`, which is not a lecture package.
+- **Change:** use Isomap (`myisomap`), and optionally LLE (`mylle`), both already written. Update the outline wording in §6.4. The tuning parameter becomes the neighbourhood size k, tried at three or more values starting from `mysmallestk`.
+
+### C4. `knn_classify`: add class weights
+- See M7. Add an optional `w` argument. With `w = NULL` the current behaviour is unchanged.
+
+### C5. `myinit`: add k-means++
+- See M2. Add a `'kpp'` branch. Existing behaviour is unchanged.
+
+### C6. Master-file header
+- The header says `source('685.Func.R')`. That's fine for our own use but must not appear in the report. Every function we use is copied into §8.4 instead.
+
+---
+
+## 4. Requirement checklist (what covers each "count" requirement)
+
+| Requirement | How we meet it |
+|---|---|
+| ≥ 1 bootstrap | M9: CI for the accuracy gap vs. Project 1 (`myboot`) |
+| ≥ 1 Monte Carlo | M4: label-shuffle null for purity/Rand |
+| ≥ 4 base-R graphics | (1) RF OOB error plot, (2) k-means elbow plot, (3) agglomerative dendrogram, (4) DIANA dendrogram, (5) PCA/Isomap scatter grid, (6) tuning curve mean ± SD, (7) MC null histogram |
+| ≥ 6 displayed LaTeX equations | (1) z-score and Euclidean distance (kNN), (2) Gini impurity, (3) soft-margin SVM objective, (4) NN loss with weight decay, (5) k-means objective (SSCT), (6) purity / Rand index, (7) class weight w_k, (8) balanced accuracy |
+| Confusion matrix + accuracy for every classifier | M6 `myconfusion` on held-out data for kNN, tree, RF, SVM-OvO, SVM-OvR and NN |
+| Hyperparameters over multiple seeds | M5 `mytune_seeds` for k, cp, mtry, C (γ), H and λ |
+| k-means Phase 1 + 2 own code vs. `kmeans()` | `myinit` (+ M2 k-means++) + `lloyd` vs. `kmeans(nstart=50)` |
+| Agglomerative + divisive with dendrograms | `hclust` + `diana` dendrograms; `myagglom` / `mydivisive` as cross-checks |
+| PCA + one of Isomap/LLE/t-SNE, tuned at > 1 value | `mypca` + `myisomap` at ≥ 3 values of k |
+| Dataset uploaded with submission | Upload `cirrhosis.csv` with the report |
+
+---
+
+## 5. Suggested build order
+
+1. **M5 + M6** (seed loop and confusion metrics). Every classifier depends on them.
+2. **M7 / C4** (class weights). After that, finish §4.2–4.4 using the existing kNN, rpart, RF and SVM code, plus **C2**.
+3. **M1** (neural network). This is the largest single task, so start it early.
+4. **M2 / C5, M8, C1** (k-means++, elbow, hierarchical).
+5. **M3 + M4** (purity/Rand + Monte Carlo).
+6. **C3 + M10** (Isomap visualization).
+7. **M9** (bootstrap gap). This needs the final best model, so do it last.
