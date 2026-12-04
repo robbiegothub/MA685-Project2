@@ -30,6 +30,7 @@ Every file sits in the repo root, as in `MA685-Project1`. Main scripts start wit
 | `clustering.R` | k-means++, elbow, hierarchical notes | M2/C5, M8, C1 | §6.1–6.2 |
 | `mc_bs.R` | Monte Carlo label shuffle, bootstrap gap | M4, M9 | §6.3, §4.5 |
 | `dim_red.R` | 2-D embedding plots | M10, C3 | §6.4 |
+| `p1_baseline.R` | Project 1 ridge multinomial and LDA models, ported so they run on the same splits | M9 input; §4.5 baselines | §4.3, §4.5, §5.2 |
 | `q1_stage_main.R` | Q1 analysis | uses all of the above | §4 |
 | `q2_cirrhosis_main.R` | Q2 analysis | | §5 |
 | `q3_cluster_main.R` | Q3 analysis | | §6 |

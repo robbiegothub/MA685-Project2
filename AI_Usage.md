@@ -43,6 +43,12 @@ This file records every piece of the project that was made or changed with help 
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `q2_cirrhosis_main.R` | — | Q2 main script for §5 (NN, comparison) | Wrote the `#IMPORTS` block and one comment block per report subsection. **No analysis code yet** | stub |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `q3_cluster_main.R` | — | Q3 main script for §6 (k-means, hierarchical, agreement, visualization) | Wrote the `#IMPORTS` block and one comment block per report subsection. **No analysis code yet** | stub |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `.gitignore` | `Rplots.pdf` entry | Keeps R's automatic plot file out of the repo (it was committed by accident in Project 1) | Added one line | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `p1_baseline.R` | `p1_xsets` | Project 1's three predictor sets, for refitting the baselines | Wrote a small wrapper around Project 1's `XSet1–3` formulas | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `p1_baseline.R` | `log_reg_general`, `multinom_probs` | Refit the Project 1 ridge multinomial model (§4.5, M9) | Copied from Project 1 `log_reg.R`. Removed its top-level `read.csv`, tidied `multinom_probs` (same math) | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `p1_baseline.R` | `std_split`, `fit_pred`, `eval_multi`, `tune_decay` | Reproduce the Project 1 ridge baseline on seeds 1–500 / 1001–1500 (§4.5) | Copied from Project 1 `hyper_param.R`. Removed the `aug` branch, which called the undefined `noisy_boot`. Swapped `mysplit` for `mypartition` (same rows). Added a `plot` argument to `tune_decay` | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `p1_baseline.R` | `mylda_p1` | Project 1's LDA, needed by `lda_fit` | Copied Project 1's `mylda` and renamed it, because Project 2's `mylda` has a different signature and output. Default `plot` changed to `FALSE` | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `p1_baseline.R` | `lda_fit`, `lda_pred`, `lda_eval`, `lda_imp` | Project 1 LDA baseline (§4.5) and LDA variable ranking vs. RF importance (§4.3) | Copied from Project 1 `multi_nom_main.R`. `lda_fit` now calls `mylda_p1`. `lda_eval` uses `mypartition` instead of its own `set.seed`/`sample` (same rows) | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `p1_baseline.R` | `lda_groups` | Groups EdemaS/EdemaY into one predictor for `lda_imp` | Wrapped Project 1's one-line `grp3` expression in a function | draft |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `AI_Usage.md` | — | This log | Wrote the guide, table and changelog. Added the "What the AI did" column on Rob's request | draft |
 
 ---
@@ -69,4 +75,13 @@ This file records every piece of the project that was made or changed with help 
 - **Checked:**
   - `q3_cluster_main.R` sources cleanly.
   - `q1_stage_main.R` and `q2_cirrhosis_main.R` stop at `library(randomForest)` because the package isn't installed on Rob's machine. With that line removed, both scripts run.
+- **Project 1 code review.** Listed every function in the Project 1 repo and checked which ones Project 2 lacks. Most of the missing ones (logistic optimization, AIC/BIC, subset selection, VIF) aren't needed. Checked that Project 2's `mypartition` gives the same training rows as Project 1's `mysplit` on seeds 1–500 and 1001–1500.
+- **Created `p1_baseline.R`.** Ported the Project 1 ridge multinomial and LDA code (see table). Two problems in the Project 1 code were worked around:
+  - `fit_pred` called `noisy_boot`, which is not defined anywhere in the Project 1 repo.
+  - Project 1's `mylda` clashes by name with Project 2's.
+- **Verified `p1_baseline.R`:**
+  - `eval_multi` and `lda_eval` give identical results to the original Project 1 code (20 seeds).
+  - The full rerun reproduces the Project 1 headline accuracy of **0.505** (XSet3, decay 31.62 tuned on accuracy, Stage 1 recall 0).
+  - The Project 1 Stage 4 sensitivity of 0.682 did **not** appear exactly in these runs. The closest values were LDA with 1 discriminant (0.680) and the ridge model above (0.705). Rob should check the Project 1 report for which model it came from.
+- **Reviewed three old class scripts** (`ICA.R`, `quiz.R`, `knn.R` in Rob's R-Folder). Nothing needed: each is covered by more general master-file functions. No files changed.
 - **Created `AI_Usage.md`** (this file). At Rob's request, added a "What the AI did" column so stub files aren't read as finished AI-written work.
