@@ -50,7 +50,8 @@ This file records every piece of the project that was made or changed with help 
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `mc_bs.R` | `myindex_mc` (planned) | Monte Carlo label shuffle (§6.3). HANDOFF M4 | Created the file with a header and TODO comments describing the planned function. **No code written; function does not exist yet** (the M9 part of this file is now built, see the `mybootgap` row) | stub |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `mc_bs.R` | `mypatient_correct`, `mygap_acc`, `mygap_bacc`, `mybootgap` | Paired bootstrap CI for the gap between the best Q1 model and the matching Project 1 ridge model (§4.6, bootstrap requirement). HANDOFF M9 | Wrote all four. **Design choice by the AI, for Rob to review:** resample patients (with each model's per-patient share correct over the evaluation splits) instead of pooled test rows, because the pooled rows repeat patients and are not independent | draft |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `dim_red.R` | `myembedplot` (planned) | 2-D PCA/Isomap plots colored by stage and by cluster (§6.4). HANDOFF M10, C3 | Created the file with a header and a TODO comment describing the planned function. **No code written; function does not exist yet** | stub |
-| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `q1_stage_main.R` | — | Q1 main script for §4 (kNN, tree/RF, SVM, comparison) | 2026-12-04: wrote the `#IMPORTS` block and comment blocks. Later the same day: wrote the whole analysis. That covers the tuning grids (AI's proposal), tune/evaluate loops for 6 classifiers × 2 targets, P1 baselines on the same splits, root-node Gini and first split by hand vs. `rpart`, the RF out-of-bag error and importance vs. LDA, the confusion figures, the bootstrap gap, and the LaTeX tables. Smoke-tested on 3 + 3 seeds; **the full 500-seed run has not been done yet** | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `q1_stage_main.R` | — | Q1 main script for §4 (kNN, tree/RF, SVM, comparison) | 2026-12-04: wrote the `#IMPORTS` block and comment blocks. Later the same day: wrote the whole analysis. That covers the tuning grids (AI's proposal), tune/evaluate loops for 6 classifiers × 2 targets, P1 baselines on the same splits, root-node Gini and first split by hand vs. `rpart`, the RF out-of-bag error and importance vs. LDA, the confusion figures, the bootstrap gap, and the LaTeX tables. Smoke-tested on 3 + 3 seeds; Rob ran the full 500-seed version. Later the same day: extended the kNN grid to k = 41 and the one-vs-one linear SVM grid down to C = 0.001 (both picks had sat at a grid edge); switched random-forest importance from Gini to permutation, with Gini kept only as a printed comparison; moved the out-of-bag legend under the panels; sized the tree figure by tree depth | draft |
+| 2026-12-04 | Rob | Claude Code (Opus 5.5) | `plot_style.R` | `mytitle`, `myconfplot`, `myhist_ref` (changed) | Same layout in every confusion panel; bootstrap label that doesn't collide with the interval lines | Added a `stack` argument to `mytitle`, which `myconfplot` now always uses. In `myhist_ref`, added 15% headroom above the bars and put the "observed" label on a white box with 3 decimals | draft |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `q1_stage_main.R` | `mycache`, `mysettinglabel`, `myfig_tune`, `fp_svm_rad` | Cache long runs as `.rds`; grid labels in LaTeX; two-panel tuning figure with one shared legend; radial-kernel SVM wrapper | Wrote all four | draft |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `q2_cirrhosis_main.R` | — | Q2 main script for §5 (NN, comparison) | Wrote the `#IMPORTS` block and one comment block per report subsection. **No analysis code yet** | stub |
 | 2026-12-04 | Rob | Claude Code (Opus 5.5) | `q3_cluster_main.R` | — | Q3 main script for §6 (k-means, hierarchical, agreement, visualization) | Wrote the `#IMPORTS` block and one comment block per report subsection. **No analysis code yet** | stub |
@@ -70,6 +71,16 @@ This file records every piece of the project that was made or changed with help 
 ---
 
 ## Changelog
+
+### 2026-12-04, Q1 fixes after the full run (Rob, Claude Code, Claude Opus 5.5)
+
+- **Asked:** make the fixes suggested after the full 500-seed run.
+- **Changed in `q1_stage_main.R`:**
+  - Grids: kNN now runs k = 1, 3, …, 41 (the balanced-accuracy pick was k = 25, the grid edge). The one-vs-one linear SVM now starts at C = 10^-3 (the accuracy pick was C = 0.01, the grid edge). One-vs-rest keeps C ≥ 0.01, because both of its picks were inside the grid.
+  - Random-forest importance is now by permutation. The accuracy-tuned forest is scored by its drop in out-of-bag accuracy, the balanced-accuracy-tuned forest by its drop in balanced accuracy. Values are in percentage points. Gini importance is printed only for comparison.
+  - Out-of-bag figure: one legend under both panels. Tree figure: height follows the tree's depth, and the leaf counts are no longer clipped.
+- **Changed in `plot_style.R`:** a `stack` argument for `mytitle` (used by `myconfplot`), and the `myhist_ref` label layout.
+- **Verified:** smoke run on 3 + 3 seeds, with every changed figure checked. Then a full run; only kNN and linear-SVM tuning were new, the rest came from the cache.
 
 ### 2026-12-04, Q1 session (Rob, Claude Code, Claude Opus 5.5)
 

@@ -79,14 +79,18 @@ cat(sprintf('Majority-class accuracy %.3f, its balanced accuracy %.2f\n', majori
 
 #4.2 TUNING METHODOLOGY: GRIDS
 alphas = c(0, 0.5, 1)
-grid_knn  = expand.grid(k = seq(1, 25, 2), alpha = alphas)
+# kNN goes to k = 41: with k up to 25 the balanced-accuracy pick sat at the grid edge
+grid_knn  = expand.grid(k = seq(1, 41, 2), alpha = alphas)
 grid_tree = expand.grid(cp = c(0, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1), alpha = alphas)
 mtrys = c(1, 2, 3, 4, 6, 8, 10, 14)          # 14 = every column = bagging
 grid_rf = rbind(data.frame(mtry = mtrys, balance = 'none', alpha = 0),
                 expand.grid(mtry = mtrys, balance = 'classwt', alpha = c(0.5, 1),
                             stringsAsFactors = FALSE),
                 data.frame(mtry = mtrys, balance = 'sampsize', alpha = 0))
-grid_svm  = expand.grid(cost = 10^seq(-2, 2, 0.5), alpha = alphas)          # linear kernel
+# Linear kernel. One-vs-one goes down to C = 0.001: from C = 0.01 its accuracy pick sat at
+# the grid edge. One-vs-rest keeps C >= 0.01 (both of its picks are inside that grid)
+grid_svm     = expand.grid(cost = 10^seq(-3, 2, 0.5), alpha = alphas)
+grid_svm_ovr = expand.grid(cost = 10^seq(-2, 2, 0.5), alpha = alphas)
 grid_svm_rad = expand.grid(cost = 10^seq(-1, 2, 0.5), gamma = c(0.01, 0.03, 0.1),
                            alpha = alphas)
 
@@ -100,7 +104,7 @@ q1_models = list(
   rf      = list(name = 'Random forest',     fp = fp_rf,      grid = grid_rf),
   svm     = list(name = 'SVM OvO (linear)',  fp = fp_svm,     grid = grid_svm),
   svm_rad = list(name = 'SVM OvO (radial)',  fp = fp_svm_rad, grid = grid_svm_rad),
-  svm_ovr = list(name = 'SVM OvR (linear)',  fp = fp_svm_ovr, grid = grid_svm))
+  svm_ovr = list(name = 'SVM OvR (linear)',  fp = fp_svm_ovr, grid = grid_svm_ovr))
 targets = c(acc = 'Accuracy', bacc = 'Bal. accuracy')
 
 
@@ -195,66 +199,81 @@ p_tree = as.list(tu$tree$best$acc$param)
 tree_full = rpart(Stage ~ ., data = dX, method = 'class', parms = list(split = 'gini'),
                   weights = myclassweights(y_stage, p_tree$alpha)[as.character(y_stage)],
                   control = rpart.control(cp = p_tree$cp, xval = 0))
+# figure height follows the tree's depth (a one-split tree needs little room)
+tree_depth = max(floor(log2(as.numeric(rownames(tree_full$frame)))))
 mysavefig(out('q1_tree.pdf'), function(){
-  op = mytheme(mar = c(0.5, 0.5, 2, 0.5)); on.exit(par(op))
+  # bottom margin leaves room for the leaf counts printed under the leaves
+  op = mytheme(mar = c(1.5, 0.5, 2, 0.5)); on.exit(par(op))
   if (nrow(tree_full$frame) > 1){
     plot(tree_full, uniform = TRUE, margin = 0.06, col = col_axis)
-    text(tree_full, use.n = TRUE, cex = 0.6, col = col_ink)
+    text(tree_full, use.n = TRUE, cex = 0.6, col = col_ink, xpd = NA)
   } else plot.new()
   mytitle('Decision tree, accuracy-tuned', myshortlabel(tu$tree$best$acc$label))
-}, height = 4)
+}, height = min(4.5, 1.8 + 0.8*tree_depth))
 
 myfig_tune('rf', xlab = 'mtry (predictors tried per split)')
 
 # Random forest refit on all patients at each chosen setting: out-of-bag error by number
-# of trees (justifies ntree = 500) and variable importance (mean decrease in Gini)
+# of trees (justifies ntree = 500) and permutation variable importance
 set.seed(685)
 rf_full = lapply(names(targets), function(target)
   myrf_fit(X, y_stage, as.list(tu$rf$best[[target]]$param), importance = TRUE))
 names(rf_full) = names(targets)
 mysavefig(out('q1_rf_oob.pdf'), function(){
-  par(mfrow = c(1, 2))
+  mypanels(1, 2, legend_lines = 1.6)
   for (target in names(targets)){
     op = mytheme(); er = rf_full[[target]]$err.rate
     matplot(er, type = 'l', lty = 1, lwd = c(2, rep(1.2, length(lv))),
             col = c(col_ink, pal_stage), ylim = c(0, 1), xlab = 'Number of trees',
             ylab = 'Out-of-bag error rate')
     mygrid()
-    if (target == 'acc')
-      legend('topright', c('overall', paste('Stage', lv)), col = c(col_ink, pal_stage),
-             lwd = 2, bty = 'n', cex = 0.75, text.col = col_ink)
     mytitle(paste('Tuned on', tolower(targets[target])), myshortlabel(tu$rf$best[[target]]$label))
     par(op)
   }
-})
+  # one legend under both panels (inside a panel it covered the Stage 1 and 2 lines at 1.0)
+  par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
+  plot.new()
+  legend('bottom', c('overall', paste('Stage', lv)), col = c(col_ink, pal_stage), lwd = 2,
+         horiz = TRUE, bty = 'n', cex = 0.8, text.col = col_ink, xpd = NA, inset = 0.01)
+}, height = 3.5)
 
-# Importance: RF mean decrease in Gini (dummy columns summed per predictor, as lda_imp
-# does) next to Project 1's LDA importance (Table 24: Hepatomegaly 0.69, Albumin 0.35, ...)
+# Importance by PERMUTATION: how much the out-of-bag score drops when one predictor's
+# values are shuffled. Each forest is scored on its own tuning target: the accuracy-tuned
+# forest by the drop in accuracy, the bal.-accuracy-tuned forest by the drop in balanced
+# accuracy (the mean of the per-stage drops). Mean decrease in Gini is printed too, for
+# comparison only: it favors continuous predictors, which offer many more cut points than
+# a 0/1 dummy. Dummy columns are summed per predictor, as lda_imp does. Project 1's LDA
+# importance is Table 24 (Hepatomegaly 0.69, Albumin 0.35, ...)
 grp = lda_groups(X)
-rf_imp = sapply(rf_full, function(f) tapply(importance(f, type = 2)[, 1], grp, sum))
-rf_imp = sweep(rf_imp, 2, colSums(rf_imp), '/')          # share of the total decrease
+perm = list(acc  = importance(rf_full$acc, type = 1, scale = FALSE)[, 1],
+            bacc = rowMeans(importance(rf_full$bacc, scale = FALSE)[, lv]))
+rf_imp = sapply(perm, function(v) tapply(v, grp, sum))
+rf_gini = sapply(rf_full, function(f) tapply(importance(f, type = 2)[, 1], grp, sum))
 # all 3 discriminants (closest to Table 24: same ranking, values within about 0.02)
 lda_full = mylda_p1(scale(X), y_stage, dr = 3)
 lda_imp_v = lda_imp(lda_full, grp)
 imp_tab = data.frame(rf_acc = rf_imp[, 'acc'], rank_rf_acc = rank(-rf_imp[, 'acc']),
                      rf_bacc = rf_imp[, 'bacc'], rank_rf_bacc = rank(-rf_imp[, 'bacc']),
-                     lda = lda_imp_v[rownames(rf_imp)], rank_lda = rank(-lda_imp_v[rownames(rf_imp)]))
+                     lda = lda_imp_v[rownames(rf_imp)], rank_lda = rank(-lda_imp_v[rownames(rf_imp)]),
+                     rank_gini_acc = rank(-rf_gini[rownames(rf_imp), 'acc']))
 imp_tab = imp_tab[order(imp_tab$rank_rf_acc), ]
-print(round(imp_tab, 3))
-cat(sprintf('Spearman rank correlation, RF (acc-tuned) vs. LDA: %.2f\n',
-            cor(imp_tab$rf_acc, imp_tab$lda, method = 'spearman')))
+print(round(imp_tab, 4))
+cat(sprintf('Spearman rank correlation with LDA: RF permutation (acc-tuned) %.2f, (bacc-tuned) %.2f; RF Gini (acc-tuned) %.2f\n',
+            cor(imp_tab$rf_acc, imp_tab$lda, method = 'spearman'),
+            cor(imp_tab$rf_bacc, imp_tab$lda, method = 'spearman'),
+            cor(-imp_tab$rank_gini_acc, imp_tab$lda, method = 'spearman')))
 
 mysavefig(out('q1_importance.pdf'), function(){
   par(mfrow = c(1, 2))
   ord = rev(rownames(imp_tab))
   for (j in 1:2){
     op = mytheme(mar = c(3.8, 7.5, 2.2, 1))
-    v = if (j == 1) imp_tab[ord, 'rf_acc'] else imp_tab[ord, 'lda']
+    v = if (j == 1) 100*imp_tab[ord, 'rf_acc'] else imp_tab[ord, 'lda']
     barplot(v, names.arg = ord, horiz = TRUE, las = 1, border = NA, cex.names = 0.75,
             col = if (j == 1) pal_stage[4] else pal_stage[1],
-            xlab = if (j == 1) 'Share of Gini decrease' else 'Weighted |loading|')
+            xlab = if (j == 1) 'Accuracy drop (pp)' else 'Weighted |loading|')
     mytitle(if (j == 1) 'Random forest' else 'Project 1 LDA',
-            if (j == 1) 'accuracy-tuned' else '3 discriminants')
+            if (j == 1) 'accuracy-tuned, permutation' else '3 discriminants')
     par(op)
   }
 }, height = 3.6)
@@ -330,13 +349,13 @@ tex_cmp = c(
   '\\midrule', head(rows, -1), '\\midrule', rows_base, '\\bottomrule', '\\end{tabular}', '')
 
 tex_imp = c(
-  '% Section 4.4: random forest importance vs. Project 1 LDA importance',
+  '% Section 4.4: random forest permutation importance (drop in the out-of-bag score, in percentage points, when a predictor is shuffled) vs. Project 1 LDA importance',
   '\\begin{tabular}{lcccccc}', '\\toprule',
   ' & \\multicolumn{2}{c}{RF, accuracy-tuned} & \\multicolumn{2}{c}{RF, bal.\\ acc.-tuned} & \\multicolumn{2}{c}{LDA (P1)} \\\\',
   '\\cmidrule(lr){2-3}\\cmidrule(lr){4-5}\\cmidrule(lr){6-7}',
-  'Predictor & Share & Rank & Share & Rank & Importance & Rank \\\\', '\\midrule',
+  'Predictor & Drop in acc. (pp) & Rank & Drop in bal.\\ acc. (pp) & Rank & Importance & Rank \\\\', '\\midrule',
   sprintf('%s & %s & %d & %s & %d & %s & %d \\\\', gsub('_', '\\\\_', rownames(imp_tab)),
-          f_num(imp_tab$rf_acc), as.integer(imp_tab$rank_rf_acc), f_num(imp_tab$rf_bacc),
+          f_num(100*imp_tab$rf_acc, 2), as.integer(imp_tab$rank_rf_acc), f_num(100*imp_tab$rf_bacc, 2),
           as.integer(imp_tab$rank_rf_bacc), f_num(imp_tab$lda, 2), as.integer(imp_tab$rank_lda)),
   '\\bottomrule', '\\end{tabular}', '')
 

@@ -43,6 +43,7 @@ Figures are saved to the root with `pdf('name.pdf'); …; dev.off()`, as in Proj
 - **Run time:** the first full run takes about 40 minutes; random forest is roughly half of that.
 - **Cache:** every tuning and evaluation result is saved in `cache/q1_*.rds`, so later runs only redraw figures and tables. Commit `cache/` if Raul should not have to rerun it.
 - **Changing a grid:** if a grid's *values* change but not its size, delete that model's cache file.
+- **Grids** (after the first full run): kNN k = 1…41; linear one-vs-one SVM C = 10^-3…10^2, one-vs-rest C = 10^-2…10^2; random-forest importance is by permutation. The old cache files `q1_tune_knn_39x500.rds` and `q1_tune_svm_27x500.rds` are no longer read and can be deleted.
 - **Outputs:** `q1_*.pdf` figures and `q1_tables.tex` (booktabs), both in the root.
 - **Quick test:** `options(q1.tune = 1:3, q1.eval = 1001:1003, q1.cache = 'cache_test', q1.out = 'test_out')`.
 

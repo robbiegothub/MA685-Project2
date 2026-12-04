@@ -117,11 +117,14 @@ mygrid = function(v = FALSE){
 #          Report switch: options(ma685.titles = FALSE) hides every main title at
 #          once (the LaTeX caption labels the figure instead); the small note on
 #          the right (sub) is kept. In a narrow panel where the two would overlap,
-#          the note goes on its own line under the title instead
-mytitle = function(main, sub = NULL){
+#          the note goes on its own line under the title instead. stack = TRUE always
+#          puts it under the title (so a grid of panels looks the same in every panel)
+mytitle = function(main, sub = NULL, stack = NA){
   show_main = !is.null(main) && isTRUE(getOption('ma685.titles', TRUE))
-  stack = show_main && !is.null(sub) &&
-    strwidth(main, cex = 1.05) + strwidth(sub, cex = 0.75) > 0.95*diff(par('usr')[1:2])
+  if (is.na(stack))
+    stack = !is.null(sub) &&
+      strwidth(main, cex = 1.05) + strwidth(sub, cex = 0.75) > 0.95*diff(par('usr')[1:2])
+  stack = show_main && !is.null(sub) && stack
   if (show_main)
     title(main = main, adj = 0, font.main = 1, cex.main = 1.05, col.main = col_ink,
           line = if (stack) 1.25 else 0.8)
@@ -262,7 +265,7 @@ myconfplot = function(tab, main = NULL, sub = NULL, per = 1, digits = 1){
          cex = 0.75, col = if (v > 0.55) 'white' else col_ink, font = if (a == p) 2 else 1)
   }
   box(bty = 'o', col = 'white')
-  mytitle(main, sub)
+  mytitle(main, sub, stack = TRUE)    # same title layout in every panel of a grid
 }
 
 
@@ -318,8 +321,9 @@ myhist_ref = function(x, obs = NULL, crit = NULL, ci = NULL, ref = NULL, tail = 
   op = mytheme(); on.exit(par(op))
   hb = hist(x, breaks = breaks, plot = FALSE)
   xr = range(c(hb$breaks, obs, crit, ci, ref))
+  # 15% headroom above the tallest bar, so the 'observed' label does not sit on the bars
   plot(hb, col = myalpha(wes_zissou1[2], 0.75), border = 'white', xlim = xr,
-       xlab = xlab, ylab = 'Count', main = '')
+       ylim = c(0, 1.15*max(hb$counts)), xlab = xlab, ylab = 'Count', main = '')
   u = par('usr')
   if (!is.null(crit)){
     if (tail == 'upper') rect(crit, u[3], u[2], u[4], col = myalpha(col_pick, 0.10), border = NA)
@@ -334,8 +338,14 @@ myhist_ref = function(x, obs = NULL, crit = NULL, ci = NULL, ref = NULL, tail = 
   if (!is.null(ref)) abline(v = ref, lty = 2, col = 'grey55')
   if (!is.null(obs)){
     abline(v = obs, lwd = 2, col = col_pick)
-    text(obs, u[4]*0.92, paste('observed =', signif(obs, 3)), pos = if (obs > mean(u[1:2])) 2 else 4,
-         cex = 0.75, col = col_pick)
+    # label beside the line, on a white box so the dashed interval lines don't cross it
+    lab = paste('observed =', if (abs(obs) < 10) sprintf('%.3f', obs) else signif(obs, 3))
+    w = strwidth(lab, cex = 0.75); h = strheight(lab, cex = 0.75)
+    gap = 0.4*strwidth('M', cex = 0.75)
+    xl = if (obs > mean(u[1:2])) obs - gap - w else obs + gap
+    y = 1.075*max(hb$counts)
+    rect(xl - gap/2, y - 0.8*h, xl + w + gap/2, y + 0.8*h, col = 'white', border = NA)
+    text(xl, y, lab, adj = c(0, 0.5), cex = 0.75, col = col_pick)
   }
   mytitle(main, sub)
 }
