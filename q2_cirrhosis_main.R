@@ -6,6 +6,14 @@
 #IMPORTS
 source('685_MASTER_Doc.R')
 source('plot_style.R')
+#fix to plot_style:
+# cairo_pdf needs XQuartz on a Mac; this will save with the built-in pdf() device instead
+mysavefig = function(file, plotfun, width = 6.5, height = 3.2){
+  pdf(file, width = width, height = height, family = 'serif')
+  on.exit(dev.off())
+  plotfun()
+  invisible(file)
+}
 source('util_metrics.R')
 source('hyper_param.R')
 source('nn_backprop.R')
@@ -61,12 +69,15 @@ mynn_gradcheck(sp1$Ztr, sp1$ytr, H = 3, lambda = 0)
 
 # loss curve, to check that 2000 epochs is enough to converge
 net1 = mynn_train(sp1$Ztr, sp1$ytr, H = 3, lambda = 0.01, trace = TRUE)
-plot(net1$loss, type = 'l', lwd = 2, xlab = 'Epoch', ylab = 'Training loss',
-     main = 'Gradient Descent Convergence (H = 3, lambda = 0.01)')
-pdf('q2_nn_loss.pdf', width = 7, height = 4.5)
-plot(net1$loss, type = 'l', lwd = 2, xlab = 'Epoch', ylab = 'Training loss',
-     main = 'Gradient Descent Convergence (H = 3, lambda = 0.01)')
-dev.off()
+nn_loss_plot = function(){
+  op = mytheme(); on.exit(par(op))
+  plot(net1$loss, type = 'n', xlab = 'Epoch', ylab = 'Training loss')
+  mygrid()
+  lines(net1$loss, col = col_ink, lwd = 2)
+  mytitle('Gradient descent convergence', sub = expression(H == 3*','~~lambda == 0.01))
+}
+nn_loss_plot()
+mysavefig('q2_nn_loss.pdf', nn_loss_plot)
 
 
 # TUNING H AND LAMBDA (cutoff 0.5), SEEDS 1-500
@@ -79,21 +90,29 @@ acc = array(NA, c(length(Hs), length(lams), nseed), dimnames = list(H = Hs, lamb
 bacc = acc
 
 # 50 settings x 500 seeds, takes about an hour (try nseed = 20 first)
-t0 = Sys.time()
-for (s in 1:nseed){
-  sp = q2_split(seed = s)
-  for (i in 1:length(Hs)){
-    for (j in 1:length(lams)){
-      net = mynn_train(sp$Ztr, sp$ytr, Hs[i], lams[j], seed = s)
-      sc = q2_scores(mynn_predict(net, sp$Zte, tau = 0.5), sp$yte)
-      acc[i, j, s] = sc['acc']
-      bacc[i, j, s] = sc['bacc']
+# if the results are already saved, this will load them instead of rerunning the loop
+if (file.exists('q2_tune.rds')){
+  tn = readRDS('q2_tune.rds')
+  acc = tn$acc
+  bacc = tn$bacc
+} else {
+  t0 = Sys.time()
+  for (s in 1:nseed){
+    sp = q2_split(seed = s)
+    for (i in 1:length(Hs)){
+      for (j in 1:length(lams)){
+        net = mynn_train(sp$Ztr, sp$ytr, Hs[i], lams[j], seed = s)
+        sc = q2_scores(mynn_predict(net, sp$Zte, tau = 0.5), sp$yte)
+        acc[i, j, s] = sc['acc']
+        bacc[i, j, s] = sc['bacc']
+      }
     }
   }
+  print(Sys.time() - t0)
+  # saving so we never have to rerun the loop
+  saveRDS(list(acc = acc, bacc = bacc), 'q2_tune.rds')
 }
-Sys.time() - t0
-# saving so we never have to rerun the loop; to reload: tn = readRDS('q2_tune.rds')
-saveRDS(list(acc = acc, bacc = bacc), 'q2_tune.rds')
+dim(acc)
 
 # mean over the 500 seeds for every H x lambda
 macc = apply(acc, c(1, 2), mean)
@@ -120,29 +139,44 @@ sd(seedH)
 sd(acc[kA[1], kA[2], ])
 
 # tuning plot: mean accuracy (left) and balanced accuracy (right), one line per lambda
+# lambda is ordered, so it gets the blue -> red ramp; the filled red point is the pick
+lam_cols = pal_ramp(length(lams))
+nn_tune_panel = function(M, k, ylab, main){
+  op = mytheme(); on.exit(par(op))
+  # a little headroom at the top so the pick does not touch the title
+  yl = range(M) + c(0, 0.1*diff(range(M)))
+  plot(range(Hs), yl, type = 'n', xlab = 'Hidden units H', ylab = ylab, xaxt = 'n')
+  axis(1, at = Hs)
+  mygrid()
+  for (j in 1:length(lams)) lines(Hs, M[, j], type = 'b', pch = 16, cex = 0.7, col = lam_cols[j], lwd = 1.5)
+  points(Hs[k[1]], M[k[1], k[2]], pch = 21, cex = 1.8, lwd = 2, col = col_pick)
+  mytitle(main)
+}
 nn_tune_plot = function(){
-  par(mfrow = c(1, 2), oma = c(2.5, 0, 0, 0))
-  matplot(Hs, macc, type = 'b', pch = 1:5, lty = 1:5, col = 1:5,
-          xlab = 'Hidden units H', ylab = 'Mean test accuracy', main = 'Accuracy')
-  matplot(Hs, mbacc, type = 'b', pch = 1:5, lty = 1:5, col = 1:5,
-          xlab = 'Hidden units H', ylab = 'Mean balanced accuracy', main = 'Balanced Accuracy')
-  # this will draw one legend under both panels
+  mypanels(1, 2)
+  nn_tune_panel(macc, kA, 'Mean test accuracy', 'Accuracy')
+  nn_tune_panel(mbacc, kB, 'Mean balanced accuracy', 'Balanced accuracy')
+  # this will draw one legend for lambda under both panels
   par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
   plot.new()
-  legend('bottom', legend = paste('lambda =', lams), pch = 1:5, lty = 1:5, col = 1:5,
-         horiz = TRUE, bty = 'n', cex = 0.85)
-  par(mfrow = c(1, 1))
+  # (lambda written as a plot expression so the symbol shows on any computer)
+  lam_labs = sapply(lams, function(l) as.expression(bquote(lambda == .(l))))
+  legend('bottom', legend = lam_labs, col = lam_cols, pch = 16, lwd = 1.5,
+         horiz = TRUE, bty = 'n', cex = 0.8, text.col = col_ink, inset = 0.01)
 }
 nn_tune_plot()
-pdf('q2_nn_tune.pdf', width = 10, height = 4.5); nn_tune_plot(); dev.off()
+mysavefig('q2_nn_tune.pdf', nn_tune_plot, height = 3.4)
 
-# per-seed winners plot
-barplot(table(factor(seedH, levels = Hs)), xlab = 'Hidden units H',
-        ylab = 'Number of seeds', main = 'Best H on Each Single Split')
-pdf('q2_nn_seedH.pdf', width = 7, height = 4.5)
-barplot(table(factor(seedH, levels = Hs)), xlab = 'Hidden units H',
-        ylab = 'Number of seeds', main = 'Best H on Each Single Split')
-dev.off()
+# per-seed winners plot (the H picked over all 500 seeds is in red)
+nn_seed_plot = function(){
+  op = mytheme(); on.exit(par(op))
+  counts = table(factor(seedH, levels = Hs))
+  barplot(counts, col = ifelse(Hs == H_acc, col_pick, myalpha(col_band, 0.8)), border = 'white',
+          xlab = 'Hidden units H', ylab = 'Number of seeds')
+  mytitle('Best H on each single split', sub = paste(nseed, 'tuning splits'))
+}
+nn_seed_plot()
+mysavefig('q2_nn_seedH.pdf', nn_seed_plot)
 
 
 # TUNING THE CUTOFF TAU (same idea as Project 1)
