@@ -260,4 +260,54 @@ round(rbind(evNN_acc$t0.5$sd, evNN_acc$tuned$sd, evNN_bacc$t0.5$sd, evNN_bacc$tu
 #5.2 COMPARISON
 # Best Q1 method refit on y_cirr; confusion matrices side by side (myconfusion)
 # Compare with the Project 1 Stage 4 sensitivity (0.682)
-# TODO
+# (logistic regression = the network with no hidden layer; random forest at Rob's
+#  balanced-accuracy pick mtry = 2; both get the same tau tuning and splits as the network)
+
+# if the comparison is already saved, this will load it instead of rerunning (~10 minutes)
+if (file.exists('q2_eval_cmp.rds')){
+  cm = readRDS('q2_eval_cmp.rds')
+  tauLogit = cm$tauLogit; tauRF = cm$tauRF
+  evLogit = cm$evLogit; evRF = cm$evRF
+} else {
+  # tau tuning for the comparison models, seeds 1-500 (RF takes a few minutes)
+  tauLogit = q2_tune_tau('logit')
+  tauRF = q2_tune_tau('rf', mtry = 2)
+  # evaluation on seeds 1001-1500 at tau = 0.5, the accuracy tau and the balanced accuracy tau
+  evLogit = q2_eval('logit', c(t0.5 = 0.5, acc = unname(tauLogit['tau_acc']), bacc = unname(tauLogit['tau_bacc'])))
+  evRF = q2_eval('rf', c(t0.5 = 0.5, acc = unname(tauRF['tau_acc']), bacc = unname(tauRF['tau_bacc'])), mtry = 2)
+  saveRDS(list(tauLogit = tauLogit, tauRF = tauRF, evLogit = evLogit, evRF = evRF), 'q2_eval_cmp.rds')
+}
+round(rbind(Logit = tauLogit, RF = tauRF), 3)
+
+# full comparison table: mean over the 500 evaluation splits
+cmp_tab = rbind(NN_t0.5 = evNN_bacc$t0.5$mean, NN_tuned = evNN_bacc$tuned$mean,
+                Logit_t0.5 = evLogit$t0.5$mean, Logit_acc = evLogit$acc$mean, Logit_bacc = evLogit$bacc$mean,
+                RF_t0.5 = evRF$t0.5$mean, RF_acc = evRF$acc$mean, RF_bacc = evRF$bacc$mean)
+round(cmp_tab, 3)
+
+# split-to-split SD of every row (to judge whether the gaps between models are real)
+cmp_sd = rbind(NN_t0.5 = evNN_bacc$t0.5$sd, NN_tuned = evNN_bacc$tuned$sd,
+               Logit_t0.5 = evLogit$t0.5$sd, Logit_acc = evLogit$acc$sd, Logit_bacc = evLogit$bacc$sd,
+               RF_t0.5 = evRF$t0.5$sd, RF_acc = evRF$acc$sd, RF_bacc = evRF$bacc$sd)
+round(cmp_sd, 3)
+
+# confusion matrices side by side, balanced-accuracy tau (summed over the 500 evaluation splits)
+evNN_bacc$tuned$conf
+evLogit$bacc$conf
+evRF$bacc$conf
+
+# confusion matrices as heatmaps, one per model
+# (myconfplot wants rows = Predicted and columns = Actual, so q2_conf is transposed with t();
+#  per = 500 shows the counts for an average test set instead of the sum over 500 splits)
+q2_conf_plot = function(){
+  par(mfrow = c(1, 3))
+  myconfplot(t(evNN_bacc$tuned$conf), main = 'Neural network', per = 500)
+  myconfplot(t(evLogit$bacc$conf), main = 'Logistic regression', per = 500)
+  myconfplot(t(evRF$bacc$conf), main = 'Random forest', per = 500)
+  par(mfrow = c(1, 1))
+}
+q2_conf_plot()
+mysavefig('q2_conf.pdf', q2_conf_plot, height = 2.6)
+
+# Stage 4 sensitivity of every row against Project 1's accuracy-tuned ridge (0.682)
+round(cmp_tab[, 'sens'] - 0.682, 3)
