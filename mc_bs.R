@@ -11,9 +11,20 @@
 # HANDOFF M4: myindex_mc
 # What:    null distribution of a cluster-agreement index (mypurity or myrand) by
 #          shuffling the stage labels nmc times: indexfun(cl, sample(y))
-# When:    Section 6.3 - is the observed purity / Rand larger than chance?
+# When:    Section 8.3 - is the observed purity / Rand larger than chance?
 # Returns: list(null, crit (1 - alpha quantile), pval); plot with hist() + abline(v = observed)
-# TODO
+# AI-assisted: drafting the shuffle loop
+myindex_mc = function(cl, y, indexfun = mypurity, nmc = 5000, alpha = 0.05, seed = 1234){
+  set.seed(seed)
+  obs = indexfun(cl, y)
+  # this will break the link between cluster and stage but keep the cluster sizes
+  # and the stage counts the same
+  null = c()
+  for (b in 1:nmc) null = c(null, indexfun(cl, sample(y)))
+  # p-value counts the observed value as one of the draws (same as mygini_mc)
+  return(list(obs = obs, null = null, crit = unname(quantile(null, 1 - alpha)),
+              pval = (1 + sum(null >= obs))/(1 + nmc)))
+}
 
 
 # -----------------------------------------------------------------------------
